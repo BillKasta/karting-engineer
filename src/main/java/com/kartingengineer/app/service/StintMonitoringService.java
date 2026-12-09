@@ -49,7 +49,7 @@ public class StintMonitoringService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             MyTeamDto myTeam =
                     myTeamService.getMyTeam();
@@ -68,7 +68,7 @@ public class StintMonitoringService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             timingProviderManager.update();
 
@@ -116,7 +116,7 @@ public class StintMonitoringService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             timingProviderManager.update();
 

@@ -35,7 +35,7 @@ public class PitStopCounterService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             RaceConfiguration configuration =
                     raceConfigurationService.getConfiguration();

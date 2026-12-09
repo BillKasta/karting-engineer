@@ -29,7 +29,7 @@ public class MyTeamService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             Race race = provider.getRace();
 
@@ -72,7 +72,7 @@ public class MyTeamService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             if (selectedTeamId == null) {
 
@@ -119,7 +119,7 @@ public class MyTeamService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             selectedTeamId = null;
         }

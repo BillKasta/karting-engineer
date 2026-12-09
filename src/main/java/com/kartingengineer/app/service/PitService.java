@@ -52,7 +52,7 @@ public class PitService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             timingProviderManager.update();
 

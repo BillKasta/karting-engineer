@@ -35,7 +35,7 @@ public class PitLaneController {
     @GetMapping("/summary")
     public Map<String, Integer> getPitSummary() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             return Map.of(
 

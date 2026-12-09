@@ -3,10 +3,10 @@ package com.kartingengineer.app.websocket;
 import com.kartingengineer.app.dto.*;
 import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.service.*;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -26,15 +26,11 @@ public class TimingWebSocketHandler
     private final Set<WebSocketSession> sessions =
             ConcurrentHashMap.newKeySet();
 
-    private final SimulationService simulationService;
-
-    private final TimingProviderManager
-            timingProviderManager;
+    private final TimingProviderManager timingProviderManager;
 
     private final TimingService timingService;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final PitLaneService pitLaneService;
 
@@ -42,45 +38,53 @@ public class TimingWebSocketHandler
 
     private final PitTimerService pitTimerService;
 
-    private final PitStopCounterService
-            pitStopCounterService;
+    private final PitStopCounterService pitStopCounterService;
 
-    private final StintMonitoringService
-            stintMonitoringService;
+    private final StintMonitoringService stintMonitoringService;
 
-    private final StintWarningService
-            stintWarningService;
+    private final StintWarningService stintWarningService;
 
     private final JsonMapper jsonMapper;
 
     public TimingWebSocketHandler(
-            SimulationService simulationService,
-            TimingProviderManager timingProviderManager,
-            TimingService timingService,
-            RaceConfigurationService raceConfigurationService,
-            PitLaneService pitLaneService,
-            MyTeamService myTeamService,
-            PitTimerService pitTimerService,
-            PitStopCounterService pitStopCounterService,
-            StintMonitoringService stintMonitoringService,
-            StintWarningService stintWarningService,
-            JsonMapper jsonMapper) {
 
-        this.simulationService = simulationService;
+            TimingProviderManager timingProviderManager,
+
+            TimingService timingService,
+
+            RaceConfigurationService raceConfigurationService,
+
+            PitLaneService pitLaneService,
+
+            MyTeamService myTeamService,
+
+            PitTimerService pitTimerService,
+
+            PitStopCounterService pitStopCounterService,
+
+            StintMonitoringService stintMonitoringService,
+
+            StintWarningService stintWarningService,
+
+            JsonMapper jsonMapper) {
 
         this.timingProviderManager =
                 timingProviderManager;
 
-        this.timingService = timingService;
+        this.timingService =
+                timingService;
 
         this.raceConfigurationService =
                 raceConfigurationService;
 
-        this.pitLaneService = pitLaneService;
+        this.pitLaneService =
+                pitLaneService;
 
-        this.myTeamService = myTeamService;
+        this.myTeamService =
+                myTeamService;
 
-        this.pitTimerService = pitTimerService;
+        this.pitTimerService =
+                pitTimerService;
 
         this.pitStopCounterService =
                 pitStopCounterService;
@@ -91,7 +95,8 @@ public class TimingWebSocketHandler
         this.stintWarningService =
                 stintWarningService;
 
-        this.jsonMapper = jsonMapper;
+        this.jsonMapper =
+                jsonMapper;
     }
 
     @Override
@@ -113,15 +118,13 @@ public class TimingWebSocketHandler
     public void broadcastTiming() {
 
         if (sessions.isEmpty()) {
+
             return;
         }
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
-
         TimingSnapshot snapshot;
 
-        synchronized (engine) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             StintStatusDto stintStatus =
                     stintMonitoringService.getMyTeamStint();
@@ -152,7 +155,7 @@ public class TimingWebSocketHandler
 
                     standings,
 
-                    engine.getSimulationSpeed(),
+                    timingProviderManager.getSimulationSpeed(),
 
                     raceConfigurationService.getConfiguration(),
 
@@ -173,7 +176,8 @@ public class TimingWebSocketHandler
         String json =
                 jsonMapper.writeValueAsString(snapshot);
 
-        TextMessage message = new TextMessage(json);
+        TextMessage message =
+                new TextMessage(json);
 
         for (WebSocketSession session : sessions) {
 
@@ -197,6 +201,7 @@ public class TimingWebSocketHandler
                     session.close();
 
                 } catch (IOException ignored) {
+
                 }
             }
         }

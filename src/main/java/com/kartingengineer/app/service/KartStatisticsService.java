@@ -143,7 +143,7 @@ public class KartStatisticsService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             try {
 

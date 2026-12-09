@@ -38,7 +38,7 @@ public class RaceConfigurationService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             Race race = provider.getRace();
 
@@ -272,7 +272,7 @@ public class RaceConfigurationService {
 
     public RaceConfiguration getConfiguration() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             return configuration;
         }
@@ -280,7 +280,7 @@ public class RaceConfigurationService {
 
     public boolean isConfigured() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             return configuration != null;
         }
@@ -288,7 +288,7 @@ public class RaceConfigurationService {
 
     public void clearConfiguration() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             configuration = null;
         }

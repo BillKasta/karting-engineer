@@ -51,7 +51,7 @@ public class PitTimerService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             refreshCompletedPitStops();
         }
@@ -126,7 +126,7 @@ public class PitTimerService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             timingProviderManager.update();
 

@@ -15,11 +15,20 @@ public class TimingProviderManager {
 
     private final RaceSimulationEngine simulationProvider;
 
+    private final Object raceLock;
+
     public TimingProviderManager(
             SimulationService simulationService) {
 
         this.simulationProvider =
                 simulationService.getEngine();
+
+        this.raceLock = simulationProvider;
+    }
+
+    public Object getRaceLock() {
+
+        return raceLock;
     }
 
     public TimingDataProvider getActiveProvider() {
@@ -32,29 +41,56 @@ public class TimingProviderManager {
         return getActiveProvider().getProviderName();
     }
 
+    public int getSimulationSpeed() {
+
+        synchronized (raceLock) {
+
+            return simulationProvider.getSimulationSpeed();
+        }
+    }
+
     public void update() {
 
-        simulationProvider.update();
+        synchronized (raceLock) {
+
+            simulationProvider.update();
+        }
     }
 
     public Race getRace() {
 
-        return getActiveProvider().getRace();
+        synchronized (raceLock) {
+
+            return getActiveProvider().getRace();
+        }
     }
 
     public List<Lap> getAllLaps() {
 
-        return getActiveProvider().getAllLaps();
+        synchronized (raceLock) {
+
+            return List.copyOf(
+                    getActiveProvider().getAllLaps()
+            );
+        }
     }
 
     public List<PitStop> getPitStopHistory() {
 
-        return simulationProvider.getPitStopHistory();
+        synchronized (raceLock) {
+
+            return List.copyOf(
+                    simulationProvider.getPitStopHistory()
+            );
+        }
     }
 
     public PitStop getActivePitStop(int teamId) {
 
-        return simulationProvider.getActivePitStop(teamId);
+        synchronized (raceLock) {
+
+            return simulationProvider.getActivePitStop(teamId);
+        }
     }
 
     public PitStop beginPitStop(
@@ -63,20 +99,23 @@ public class TimingProviderManager {
             int newKartNumber,
             int minimumPitSeconds) {
 
-        return simulationProvider.beginPitStop(
-                teamId,
-                laneNumber,
-                newKartNumber,
-                minimumPitSeconds
-        );
+        synchronized (raceLock) {
+
+            return simulationProvider.beginPitStop(
+                    teamId,
+                    laneNumber,
+                    newKartNumber,
+                    minimumPitSeconds
+            );
+        }
     }
 
     public RaceData getRaceData() {
 
-        TimingDataProvider provider =
-                getActiveProvider();
+        synchronized (raceLock) {
 
-        synchronized (provider) {
+            TimingDataProvider provider =
+                    getActiveProvider();
 
             return new RaceData(
                     provider.getRace(),

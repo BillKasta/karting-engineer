@@ -145,7 +145,7 @@ public class PitLaneService {
         TimingDataProvider provider =
                 timingProviderManager.getActiveProvider();
 
-        synchronized (provider) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             ensureInitialized();
 
@@ -225,7 +225,7 @@ public class PitLaneService {
 
     public int getTotalKartCount() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             ensureInitialized();
 
@@ -235,7 +235,7 @@ public class PitLaneService {
 
     public int getPitKartCount() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             ensureInitialized();
 
@@ -247,7 +247,7 @@ public class PitLaneService {
 
     public int getTrackKartCount() {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             ensureInitialized();
 
@@ -261,7 +261,7 @@ public class PitLaneService {
 
     public long getKartPaceOffset(int kartNumber) {
 
-        synchronized (timingProviderManager.getActiveProvider()) {
+        synchronized (timingProviderManager.getRaceLock()) {
 
             Kart kart = getKartForSwap(kartNumber);
 
