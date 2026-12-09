@@ -4,26 +4,25 @@ import com.kartingengineer.app.dto.MyTeamDto;
 import com.kartingengineer.app.dto.PitStopCounterDto;
 import com.kartingengineer.app.model.PitStop;
 import com.kartingengineer.app.model.RaceConfiguration;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.stereotype.Service;
 
 @Service
 public class PitStopCounterService {
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final MyTeamService myTeamService;
 
     public PitStopCounterService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService,
             MyTeamService myTeamService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.raceConfigurationService =
                 raceConfigurationService;
@@ -33,14 +32,13 @@ public class PitStopCounterService {
 
     public PitStopCounterDto getPitStopCounter() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             MyTeamDto myTeam =
                     myTeamService.getMyTeam();
@@ -60,32 +58,24 @@ public class PitStopCounterService {
             long minimumPitMillis =
                     configuration.minPitSeconds() * 1000L;
 
-            int completedPitStops = (int) engine
+            int completedPitStops = (int) timingProviderManager
                     .getPitStopHistory()
-
                     .stream()
-
                     .filter(pitStop ->
                             pitStop.teamId() == teamId
                     )
-
                     .filter(PitStop::isCompleted)
-
                     .filter(pitStop ->
                             pitStop.pitLapTimeMillis() != null
                     )
-
                     .filter(pitStop ->
                             pitStop.pitLapTimeMillis()
                                     >= minimumPitMillis
                     )
-
                     .count();
 
             int remainingPitStops = Math.max(
-
                     0,
-
                     requiredPitStops - completedPitStops
             );
 
@@ -93,17 +83,11 @@ public class PitStopCounterService {
                     remainingPitStops == 0;
 
             return new PitStopCounterDto(
-
                     true,
-
                     teamId,
-
                     requiredPitStops,
-
                     completedPitStops,
-
                     remainingPitStops,
-
                     requirementCompleted
             );
         }
@@ -112,17 +96,11 @@ public class PitStopCounterService {
     private PitStopCounterDto hiddenCounter() {
 
         return new PitStopCounterDto(
-
                 false,
-
                 null,
-
                 null,
-
                 0,
-
                 0,
-
                 false
         );
     }

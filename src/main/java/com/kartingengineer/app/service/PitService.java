@@ -9,7 +9,7 @@ import com.kartingengineer.app.model.RaceConfiguration;
 import com.kartingengineer.app.model.RaceStatus;
 import com.kartingengineer.app.model.Team;
 import com.kartingengineer.app.model.TeamStatus;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,23 +20,21 @@ import java.util.List;
 @Service
 public class PitService {
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final PitLaneService pitLaneService;
 
-    private final KartStatisticsService
-            kartStatisticsService;
+    private final KartStatisticsService kartStatisticsService;
 
     public PitService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService,
             PitLaneService pitLaneService,
             KartStatisticsService kartStatisticsService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.raceConfigurationService =
                 raceConfigurationService;
@@ -51,25 +49,22 @@ public class PitService {
             int teamId,
             int laneNumber) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            engine.update();
+            timingProviderManager.update();
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             if (configuration == null) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Race configuration is required"
                 );
             }
@@ -77,28 +72,19 @@ public class PitService {
             if (race.getStatus() != RaceStatus.RUNNING) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Race must be running"
                 );
             }
 
             Team team = race.getTeams()
-
                     .stream()
-
                     .filter(existingTeam ->
-                            existingTeam.getId() == teamId
-                    )
-
+                            existingTeam.getId() == teamId)
                     .findFirst()
-
                     .orElseThrow(() ->
                             new ResponseStatusException(
-
                                     HttpStatus.NOT_FOUND,
-
                                     "Team not found"
                             )
                     );
@@ -106,22 +92,17 @@ public class PitService {
             if (team.getStatus() == TeamStatus.IN_PIT) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Team is already in pit"
                 );
             }
 
-            int laneCount =
-                    configuration.pitLaneCount();
+            int laneCount = configuration.pitLaneCount();
 
             if (laneNumber < 1 || laneNumber > laneCount) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.BAD_REQUEST,
-
                         "Invalid pit lane"
                 );
             }
@@ -132,9 +113,7 @@ public class PitService {
             if (lane.isEmpty()) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Selected pit lane is empty"
                 );
             }
@@ -148,22 +127,16 @@ public class PitService {
                     incomingKart.getKartNumber())) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Incoming kart is already in pit"
                 );
             }
 
-            Kart outgoingKart =
-                    lane.getNextKart();
+            Kart outgoingKart = lane.getNextKart();
 
             boolean alreadyAssigned = race.getTeams()
-
                     .stream()
-
                     .anyMatch(existingTeam ->
-
                             existingTeam.getKartNumber()
                                     == outgoingKart.getKartNumber()
                     );
@@ -171,9 +144,7 @@ public class PitService {
             if (alreadyAssigned) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         "Outgoing kart is already assigned"
                 );
             }
@@ -182,35 +153,26 @@ public class PitService {
 
             try {
 
-                pitStop = engine.beginPitStop(
-
+                pitStop = timingProviderManager.beginPitStop(
                         teamId,
-
                         laneNumber,
-
                         outgoingKart.getKartNumber(),
-
                         configuration.minPitSeconds()
                 );
 
             } catch (IllegalStateException exception) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.CONFLICT,
-
                         exception.getMessage()
                 );
             }
 
             KartStint completedStint =
                     kartStatisticsService.calculateStint(
-
                             pitStop,
-
-                            engine.getAllLaps(),
-
-                            engine.getPitStopHistory()
+                            provider.getAllLaps(),
+                            timingProviderManager.getPitStopHistory()
                     );
 
             incomingKart.addStint(completedStint);
@@ -225,19 +187,11 @@ public class PitService {
 
     public List<PitStop> getPitStopHistory() {
 
-        return simulationService
-
-                .getEngine()
-
-                .getPitStopHistory();
+        return timingProviderManager.getPitStopHistory();
     }
 
     public PitStop getActivePitStop(int teamId) {
 
-        return simulationService
-
-                .getEngine()
-
-                .getActivePitStop(teamId);
+        return timingProviderManager.getActivePitStop(teamId);
     }
 }

@@ -4,7 +4,7 @@ import com.kartingengineer.app.model.Kart;
 import com.kartingengineer.app.model.KartStint;
 import com.kartingengineer.app.model.Lap;
 import com.kartingengineer.app.model.PitStop;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,15 +16,15 @@ import java.util.List;
 @Service
 public class KartStatisticsService {
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
     private final PitLaneService pitLaneService;
 
     public KartStatisticsService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             PitLaneService pitLaneService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.pitLaneService = pitLaneService;
     }
@@ -140,26 +140,22 @@ public class KartStatisticsService {
     public List<KartStint> getKartStintHistory(
             int kartNumber) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             try {
 
                 Kart kart =
-                        pitLaneService.getKartForSwap(
-                                kartNumber
-                        );
+                        pitLaneService.getKartForSwap(kartNumber);
 
                 return kart.getStintHistory();
 
             } catch (IllegalArgumentException exception) {
 
                 throw new ResponseStatusException(
-
                         HttpStatus.NOT_FOUND,
-
                         "Kart not found: " + kartNumber
                 );
             }

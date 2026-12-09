@@ -4,7 +4,7 @@ import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.model.RaceConfiguration;
 import com.kartingengineer.app.model.RaceStatus;
 import com.kartingengineer.app.model.Team;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,25 +22,25 @@ public class RaceConfigurationService {
 
     private static final int DEFAULT_KARTS_PER_LANE = 3;
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
     private RaceConfiguration configuration;
 
     public RaceConfigurationService(
-            SimulationService simulationService) {
+            TimingProviderManager timingProviderManager) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
     }
 
     public RaceConfiguration configure(
             RaceConfiguration requestedConfiguration) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             if (race.getStatus() != RaceStatus.NOT_STARTED) {
 
@@ -54,22 +54,17 @@ public class RaceConfigurationService {
 
             List<List<Integer>> initialPitKarts;
 
-            if (requestedConfiguration
-                    .automaticKartGeneration()) {
+            if (requestedConfiguration.automaticKartGeneration()) {
 
                 initialPitKarts = generatePitKarts(
-
                         requestedConfiguration.pitLaneCount(),
-
                         race
                 );
 
             } else {
 
                 initialPitKarts = validateManualPitKarts(
-
                         requestedConfiguration,
-
                         race
                 );
             }
@@ -86,8 +81,7 @@ public class RaceConfigurationService {
 
                     requestedConfiguration.minimumPitStops(),
 
-                    requestedConfiguration
-                            .automaticKartGeneration(),
+                    requestedConfiguration.automaticKartGeneration(),
 
                     initialPitKarts
             );
@@ -177,18 +171,14 @@ public class RaceConfigurationService {
             int laneCount,
             Race race) {
 
-        Set<Integer> usedKartNumbers =
-                new HashSet<>();
+        Set<Integer> usedKartNumbers = new HashSet<>();
 
         for (Team team : race.getTeams()) {
 
-            usedKartNumbers.add(
-                    team.getKartNumber()
-            );
+            usedKartNumbers.add(team.getKartNumber());
         }
 
-        List<List<Integer>> lanes =
-                new ArrayList<>();
+        List<List<Integer>> lanes = new ArrayList<>();
 
         int nextKartNumber = 1;
 
@@ -196,12 +186,9 @@ public class RaceConfigurationService {
 
             List<Integer> lane = new ArrayList<>();
 
-            for (int j = 0;
-                 j < DEFAULT_KARTS_PER_LANE;
-                 j++) {
+            for (int j = 0; j < DEFAULT_KARTS_PER_LANE; j++) {
 
-                while (usedKartNumbers.contains(
-                        nextKartNumber)) {
+                while (usedKartNumbers.contains(nextKartNumber)) {
 
                     nextKartNumber++;
                 }
@@ -227,8 +214,7 @@ public class RaceConfigurationService {
                 config.initialPitKarts();
 
         if (requestedLanes == null
-                || requestedLanes.size()
-                != config.pitLaneCount()) {
+                || requestedLanes.size() != config.pitLaneCount()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -236,18 +222,14 @@ public class RaceConfigurationService {
             );
         }
 
-        Set<Integer> usedKartNumbers =
-                new HashSet<>();
+        Set<Integer> usedKartNumbers = new HashSet<>();
 
         for (Team team : race.getTeams()) {
 
-            usedKartNumbers.add(
-                    team.getKartNumber()
-            );
+            usedKartNumbers.add(team.getKartNumber());
         }
 
-        List<List<Integer>> validatedLanes =
-                new ArrayList<>();
+        List<List<Integer>> validatedLanes = new ArrayList<>();
 
         for (List<Integer> lane : requestedLanes) {
 
@@ -259,8 +241,7 @@ public class RaceConfigurationService {
                 );
             }
 
-            List<Integer> validatedLane =
-                    new ArrayList<>();
+            List<Integer> validatedLane = new ArrayList<>();
 
             for (Integer kartNumber : lane) {
 
@@ -283,9 +264,7 @@ public class RaceConfigurationService {
                 validatedLane.add(kartNumber);
             }
 
-            validatedLanes.add(
-                    List.copyOf(validatedLane)
-            );
+            validatedLanes.add(List.copyOf(validatedLane));
         }
 
         return List.copyOf(validatedLanes);
@@ -293,7 +272,7 @@ public class RaceConfigurationService {
 
     public RaceConfiguration getConfiguration() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             return configuration;
         }
@@ -301,7 +280,7 @@ public class RaceConfigurationService {
 
     public boolean isConfigured() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             return configuration != null;
         }
@@ -309,7 +288,7 @@ public class RaceConfigurationService {
 
     public void clearConfiguration() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             configuration = null;
         }

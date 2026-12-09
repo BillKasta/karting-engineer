@@ -7,7 +7,7 @@ import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.model.RaceStatus;
 import com.kartingengineer.app.model.Team;
 import com.kartingengineer.app.model.TeamStatus;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,19 +16,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PitWarningService {
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final StintMonitoringService
-            stintMonitoringService;
+    private final StintMonitoringService stintMonitoringService;
 
     private final MyTeamService myTeamService;
 
     public PitWarningService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             StintMonitoringService stintMonitoringService,
             MyTeamService myTeamService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.stintMonitoringService =
                 stintMonitoringService;
@@ -38,25 +37,21 @@ public class PitWarningService {
 
     public PitWarningDto checkPitWarning(int teamId) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            engine.update();
+            timingProviderManager.update();
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             Team team = race.getTeams()
-
                     .stream()
-
                     .filter(existingTeam ->
                             existingTeam.getId() == teamId
                     )
-
                     .findFirst()
-
                     .orElseThrow(() ->
                             new ResponseStatusException(
                                     HttpStatus.NOT_FOUND,
@@ -94,37 +89,24 @@ public class PitWarningService {
             if (!isMyTeam) {
 
                 return new PitWarningDto(
-
                         false,
-
                         team.getId(),
-
                         team.getName(),
-
                         team.getKartNumber(),
-
                         0,
-
                         0L,
-
                         null,
-
                         0L,
-
                         "No warning required for other teams."
                 );
             }
 
             StintStatusDto stint =
-                    stintMonitoringService
-                            .getTeamStint(teamId);
+                    stintMonitoringService.getTeamStint(teamId);
 
             boolean warningRequired =
-
                     stint.visible()
-
                             && stint.minimumMillis() != null
-
                             && !stint.minimumReached();
 
             long remainingMillis = warningRequired
@@ -142,23 +124,14 @@ public class PitWarningService {
                     : "No minimum stint warning required.";
 
             return new PitWarningDto(
-
                     warningRequired,
-
                     team.getId(),
-
                     team.getName(),
-
                     team.getKartNumber(),
-
                     stint.stintNumber(),
-
                     stint.elapsedMillis(),
-
                     stint.minimumMillis(),
-
                     remainingMillis,
-
                     message
             );
         }

@@ -5,7 +5,7 @@ import com.kartingengineer.app.dto.StintWarningDto;
 import com.kartingengineer.app.model.RaceConfiguration;
 import com.kartingengineer.app.model.RaceStatus;
 import com.kartingengineer.app.model.StintStatus;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.stereotype.Service;
 
@@ -22,24 +22,22 @@ public class StintWarningService {
     private static final long ONE_MINUTE_MILLIS =
             60_000L;
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
-    private final StintMonitoringService
-            stintMonitoringService;
+    private final StintMonitoringService stintMonitoringService;
 
     private RaceConfiguration observedConfiguration;
 
     private String raceSessionId;
 
     public StintWarningService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService,
             StintMonitoringService stintMonitoringService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.raceConfigurationService =
                 raceConfigurationService;
@@ -50,14 +48,13 @@ public class StintWarningService {
 
     public List<StintWarningDto> getMyTeamWarnings() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             updateRaceSession(configuration);
 
@@ -68,8 +65,7 @@ public class StintWarningService {
             }
 
             StintStatusDto stint =
-                    stintMonitoringService
-                            .getMyTeamStint();
+                    stintMonitoringService.getMyTeamStint();
 
             if (!stint.visible()
                     || stint.maximumMillis() == null
@@ -79,7 +75,7 @@ public class StintWarningService {
             }
 
             RaceStatus raceStatus =
-                    engine.getRace().getStatus();
+                    provider.getRace().getStatus();
 
             if (raceStatus != RaceStatus.RUNNING
                     && raceStatus != RaceStatus.PAUSED) {
@@ -94,41 +90,26 @@ public class StintWarningService {
                     stint.maximumMillis();
 
             addWarningIfReached(
-
                     warnings,
-
                     stint,
-
                     maximumMillis - TWO_MINUTES_MILLIS,
-
                     StintStatus.TWO_MINUTES_REMAINING,
-
                     "Two-minute maximum stint warning."
             );
 
             addWarningIfReached(
-
                     warnings,
-
                     stint,
-
                     maximumMillis - ONE_MINUTE_MILLIS,
-
                     StintStatus.ONE_MINUTE_REMAINING,
-
                     "One-minute maximum stint warning."
             );
 
             addWarningIfReached(
-
                     warnings,
-
                     stint,
-
                     maximumMillis,
-
                     StintStatus.MAXIMUM_REACHED,
-
                     "Maximum stint time reached."
             );
 
@@ -150,7 +131,6 @@ public class StintWarningService {
         }
 
         String warningId =
-
                 raceSessionId
 
                         + ":" + stint.teamId()
@@ -160,36 +140,22 @@ public class StintWarningService {
                         + ":" + warningType.name();
 
         long remainingMillis = Math.max(
-
                 0L,
-
-                stint.maximumMillis()
-                        - stint.elapsedMillis()
+                stint.maximumMillis() - stint.elapsedMillis()
         );
 
         StintWarningDto warning =
                 new StintWarningDto(
-
                         warningId,
-
                         stint.teamId(),
-
                         stint.teamName(),
-
                         stint.kartNumber(),
-
                         stint.stintNumber(),
-
                         warningType,
-
                         stint.elapsedMillis(),
-
                         stint.maximumMillis(),
-
                         remainingMillis,
-
                         triggerStintMillis,
-
                         message
                 );
 

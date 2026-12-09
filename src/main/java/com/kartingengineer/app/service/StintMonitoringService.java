@@ -9,7 +9,7 @@ import com.kartingengineer.app.model.RaceStatus;
 import com.kartingengineer.app.model.StintStatus;
 import com.kartingengineer.app.model.Team;
 import com.kartingengineer.app.model.TeamStatus;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,19 +25,18 @@ public class StintMonitoringService {
 
     private static final long TWO_MINUTES_MILLIS = 120_000L;
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final MyTeamService myTeamService;
 
     public StintMonitoringService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService,
             MyTeamService myTeamService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.raceConfigurationService =
                 raceConfigurationService;
@@ -47,10 +46,10 @@ public class StintMonitoringService {
 
     public StintStatusDto getMyTeamStint() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             MyTeamDto myTeam =
                     myTeamService.getMyTeam();
@@ -66,25 +65,21 @@ public class StintMonitoringService {
 
     public StintStatusDto getTeamStint(int teamId) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            engine.update();
+            timingProviderManager.update();
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             Team team = race.getTeams()
-
                     .stream()
-
                     .filter(existingTeam ->
                             existingTeam.getId() == teamId
                     )
-
                     .findFirst()
-
                     .orElseThrow(() ->
                             new ResponseStatusException(
                                     HttpStatus.NOT_FOUND,
@@ -93,8 +88,7 @@ public class StintMonitoringService {
                     );
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             if (configuration == null) {
 
@@ -108,34 +102,28 @@ public class StintMonitoringService {
             }
 
             return calculateStint(
-
                     team,
-
                     race,
-
                     configuration,
-
-                    engine.getPitStopHistory(),
-
-                    engine.getActivePitStop(teamId)
+                    timingProviderManager.getPitStopHistory(),
+                    timingProviderManager.getActivePitStop(teamId)
             );
         }
     }
 
     public List<StintStatusDto> getAllTeamStints() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            engine.update();
+            timingProviderManager.update();
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             if (configuration == null) {
 
@@ -149,27 +137,19 @@ public class StintMonitoringService {
             }
 
             List<PitStop> pitStopHistory =
-                    engine.getPitStopHistory();
+                    timingProviderManager.getPitStopHistory();
 
             return race.getTeams()
-
                     .stream()
-
                     .map(team -> calculateStint(
-
                             team,
-
                             race,
-
                             configuration,
-
                             pitStopHistory,
-
-                            engine.getActivePitStop(
+                            timingProviderManager.getActivePitStop(
                                     team.getId()
                             )
                     ))
-
                     .toList();
         }
     }
@@ -183,14 +163,10 @@ public class StintMonitoringService {
 
         List<PitStop> completedPitStops =
                 pitStopHistory.stream()
-
                         .filter(pitStop ->
-                                pitStop.teamId()
-                                        == team.getId()
+                                pitStop.teamId() == team.getId()
                         )
-
                         .filter(PitStop::isCompleted)
-
                         .toList();
 
         int stintNumber =
@@ -198,20 +174,17 @@ public class StintMonitoringService {
 
         PitStop previousPitStop =
                 completedPitStops.stream()
-
                         .max(Comparator.comparingLong(
                                 pitStop ->
                                         pitStop.completionRaceTimeMillis()
                         ))
-
                         .orElse(null);
 
         long stintStartTime = previousPitStop == null
 
                 ? 0L
 
-                : previousPitStop
-                .completionRaceTimeMillis();
+                : previousPitStop.completionRaceTimeMillis();
 
         boolean inPit =
                 team.getStatus() == TeamStatus.IN_PIT
@@ -227,9 +200,7 @@ public class StintMonitoringService {
                 : currentRaceTime;
 
         long elapsedMillis = Math.max(
-
                 0L,
-
                 stintEndTime - stintStartTime
         );
 
@@ -278,15 +249,10 @@ public class StintMonitoringService {
                         && elapsedMillis >= maximumMillis;
 
         StintStatus status = determineStatus(
-
                 race.getStatus(),
-
                 inPit,
-
                 elapsedMillis,
-
                 minimumMillis,
-
                 maximumMillis
         );
 
@@ -297,35 +263,20 @@ public class StintMonitoringService {
                 : team.getKartNumber();
 
         return new StintStatusDto(
-
                 true,
-
                 team.getId(),
-
                 team.getName(),
-
                 kartNumber,
-
                 stintNumber,
-
                 stintStartTime,
-
                 elapsedMillis,
-
                 minimumMillis,
-
                 maximumMillis,
-
                 remainingToMinimumMillis,
-
                 remainingToMaximumMillis,
-
                 minimumReached,
-
                 maximumReached,
-
                 inPit,
-
                 status
         );
     }
@@ -390,35 +341,20 @@ public class StintMonitoringService {
     private StintStatusDto hiddenStatus() {
 
         return new StintStatusDto(
-
                 false,
-
                 null,
-
                 null,
-
                 null,
-
                 0,
-
                 0L,
-
                 0L,
-
                 null,
-
                 null,
-
                 null,
-
                 null,
-
                 false,
-
                 false,
-
                 false,
-
                 StintStatus.HIDDEN
         );
     }

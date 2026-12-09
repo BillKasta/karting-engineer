@@ -6,7 +6,7 @@ import com.kartingengineer.app.model.PitStop;
 import com.kartingengineer.app.model.PitTimerStatus;
 import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.model.RaceConfiguration;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -21,10 +21,9 @@ public class PitTimerService {
     private static final long COMPLETED_VISIBLE_NANOS =
             TimeUnit.SECONDS.toNanos(5);
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final MyTeamService myTeamService;
 
@@ -34,11 +33,11 @@ public class PitTimerService {
     private RaceConfiguration observedConfiguration;
 
     public PitTimerService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService,
             MyTeamService myTeamService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
         this.raceConfigurationService =
                 raceConfigurationService;
@@ -49,17 +48,16 @@ public class PitTimerService {
     @Scheduled(fixedDelay = 50)
     public void monitorCompletedPitStops() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            refreshCompletedPitStops(engine);
+            refreshCompletedPitStops();
         }
     }
 
-    private void refreshCompletedPitStops(
-            RaceSimulationEngine engine) {
+    private void refreshCompletedPitStops() {
 
         RaceConfiguration configuration =
                 raceConfigurationService.getConfiguration();
@@ -83,7 +81,8 @@ public class PitTimerService {
         Map<Integer, PitStop> latestCompletedStops =
                 new HashMap<>();
 
-        for (PitStop pitStop : engine.getPitStopHistory()) {
+        for (PitStop pitStop :
+                timingProviderManager.getPitStopHistory()) {
 
             if (!pitStop.isCompleted()) {
 
@@ -91,24 +90,17 @@ public class PitTimerService {
             }
 
             latestCompletedStops.merge(
-
                     pitStop.teamId(),
-
                     pitStop,
-
                     (previous, current) ->
-
                             current.lapNumber()
                                     > previous.lapNumber()
-
                                     ? current
-
                                     : previous
             );
         }
 
-        for (PitStop pitStop
-                : latestCompletedStops.values()) {
+        for (PitStop pitStop : latestCompletedStops.values()) {
 
             CompletedPitDisplay existingDisplay =
                     completedPitDisplays.get(
@@ -116,19 +108,12 @@ public class PitTimerService {
                     );
 
             if (existingDisplay == null
-
-                    || !existingDisplay
-                    .pitStop()
-                    .equals(pitStop)) {
+                    || !existingDisplay.pitStop().equals(pitStop)) {
 
                 completedPitDisplays.put(
-
                         pitStop.teamId(),
-
                         new CompletedPitDisplay(
-
                                 pitStop,
-
                                 currentNanoTime
                         )
                 );
@@ -138,21 +123,20 @@ public class PitTimerService {
 
     public PitTimerDto getPitTimer() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            engine.update();
+            timingProviderManager.update();
 
-            refreshCompletedPitStops(engine);
+            refreshCompletedPitStops();
 
             MyTeamDto myTeam =
                     myTeamService.getMyTeam();
 
             RaceConfiguration configuration =
-                    raceConfigurationService
-                            .getConfiguration();
+                    raceConfigurationService.getConfiguration();
 
             if (!myTeam.selected()
                     || configuration == null) {
@@ -165,32 +149,25 @@ public class PitTimerService {
             long minimumMillis =
                     configuration.minPitSeconds() * 1000L;
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             PitStop activePitStop =
-                    engine.getActivePitStop(teamId);
+                    timingProviderManager.getActivePitStop(teamId);
 
             if (activePitStop != null) {
 
                 long elapsedMillis = Math.max(
-
                         0L,
-
                         race.getElapsedTimeMillis()
-
-                                - activePitStop
-                                .lapStartRaceTimeMillis()
+                                - activePitStop.lapStartRaceTimeMillis()
                 );
 
                 long remainingMillis = Math.max(
-
                         0L,
-
                         minimumMillis - elapsedMillis
                 );
 
                 PitTimerStatus status =
-
                         elapsedMillis >= minimumMillis
 
                                 ? PitTimerStatus.MINIMUM_REACHED
@@ -198,21 +175,13 @@ public class PitTimerService {
                                 : PitTimerStatus.BELOW_MINIMUM;
 
                 return new PitTimerDto(
-
                         true,
-
                         teamId,
-
                         activePitStop.outgoingKartNumber(),
-
                         elapsedMillis,
-
                         minimumMillis,
-
                         remainingMillis,
-
                         false,
-
                         status
                 );
             }
@@ -226,11 +195,8 @@ public class PitTimerService {
             }
 
             long visibleDuration =
-
                     System.nanoTime()
-
-                            - completedDisplay
-                            .observedAtNanos();
+                            - completedDisplay.observedAtNanos();
 
             if (visibleDuration >= COMPLETED_VISIBLE_NANOS) {
 
@@ -244,14 +210,11 @@ public class PitTimerService {
                     completedPitStop.pitLapTimeMillis();
 
             long remainingMillis = Math.max(
-
                     0L,
-
                     minimumMillis - finalPitTime
             );
 
             PitTimerStatus status =
-
                     finalPitTime >= minimumMillis
 
                             ? PitTimerStatus.COMPLETED_VALID
@@ -259,21 +222,13 @@ public class PitTimerService {
                             : PitTimerStatus.COMPLETED_INVALID;
 
             return new PitTimerDto(
-
                     true,
-
                     teamId,
-
                     completedPitStop.outgoingKartNumber(),
-
                     finalPitTime,
-
                     minimumMillis,
-
                     remainingMillis,
-
                     true,
-
                     status
             );
         }
@@ -282,31 +237,20 @@ public class PitTimerService {
     private PitTimerDto hiddenTimer() {
 
         return new PitTimerDto(
-
                 false,
-
                 null,
-
                 null,
-
                 0L,
-
                 0L,
-
                 0L,
-
                 false,
-
                 PitTimerStatus.HIDDEN
         );
     }
 
     private record CompletedPitDisplay(
-
             PitStop pitStop,
-
             long observedAtNanos
-
     ) {
     }
 }

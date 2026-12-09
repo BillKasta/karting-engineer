@@ -1,8 +1,10 @@
 package com.kartingengineer.app.service;
 
 import com.kartingengineer.app.model.Lap;
+import com.kartingengineer.app.model.PitStop;
 import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.provider.TimingDataProvider;
+import com.kartingengineer.app.simulation.RaceSimulationEngine;
 
 import org.springframework.stereotype.Service;
 
@@ -11,7 +13,7 @@ import java.util.List;
 @Service
 public class TimingProviderManager {
 
-    private final TimingDataProvider simulationProvider;
+    private final RaceSimulationEngine simulationProvider;
 
     public TimingProviderManager(
             SimulationService simulationService) {
@@ -28,6 +30,45 @@ public class TimingProviderManager {
     public String getProviderName() {
 
         return getActiveProvider().getProviderName();
+    }
+
+    public void update() {
+
+        simulationProvider.update();
+    }
+
+    public Race getRace() {
+
+        return getActiveProvider().getRace();
+    }
+
+    public List<Lap> getAllLaps() {
+
+        return getActiveProvider().getAllLaps();
+    }
+
+    public List<PitStop> getPitStopHistory() {
+
+        return simulationProvider.getPitStopHistory();
+    }
+
+    public PitStop getActivePitStop(int teamId) {
+
+        return simulationProvider.getActivePitStop(teamId);
+    }
+
+    public PitStop beginPitStop(
+            int teamId,
+            int laneNumber,
+            int newKartNumber,
+            int minimumPitSeconds) {
+
+        return simulationProvider.beginPitStop(
+                teamId,
+                laneNumber,
+                newKartNumber,
+                minimumPitSeconds
+        );
     }
 
     public RaceData getRaceData() {

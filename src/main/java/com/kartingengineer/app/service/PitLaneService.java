@@ -7,7 +7,7 @@ import com.kartingengineer.app.model.PitLane;
 import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.model.RaceConfiguration;
 import com.kartingengineer.app.model.Team;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.stereotype.Service;
 
@@ -26,10 +26,9 @@ public class PitLaneService {
 
     private static final int MAX_PACE_OFFSET = 500;
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
-    private final RaceConfigurationService
-            raceConfigurationService;
+    private final RaceConfigurationService raceConfigurationService;
 
     private final Map<Integer, Kart> allKarts =
             new LinkedHashMap<>();
@@ -42,13 +41,12 @@ public class PitLaneService {
     private Random random = new Random(RANDOM_SEED);
 
     public PitLaneService(
-            SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             RaceConfigurationService raceConfigurationService) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
 
-        this.raceConfigurationService =
-                raceConfigurationService;
+        this.raceConfigurationService = raceConfigurationService;
     }
 
     private void ensureInitialized() {
@@ -78,8 +76,9 @@ public class PitLaneService {
 
         random = new Random(RANDOM_SEED);
 
-        Race race =
-                simulationService.getEngine().getRace();
+        Race race = timingProviderManager
+                .getActiveProvider()
+                .getRace();
 
         for (Team team : race.getTeams()) {
 
@@ -89,9 +88,7 @@ public class PitLaneService {
         List<List<Integer>> initialPitKarts =
                 configuration.initialPitKarts();
 
-        for (int i = 0;
-             i < configuration.pitLaneCount();
-             i++) {
+        for (int i = 0; i < configuration.pitLaneCount(); i++) {
 
             PitLane pitLane = new PitLane(i + 1);
 
@@ -121,9 +118,7 @@ public class PitLaneService {
         }
 
         long paceOffset = random.nextInt(
-
                 MAX_PACE_OFFSET - MIN_PACE_OFFSET + 1
-
         ) + MIN_PACE_OFFSET;
 
         Kart kart = new Kart(
@@ -147,17 +142,15 @@ public class PitLaneService {
 
     public List<PitLaneDto> getPitLanes() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             ensureInitialized();
 
             return pitLanes.stream()
-
                     .map(this::convertToDto)
-
                     .toList();
         }
     }
@@ -165,7 +158,6 @@ public class PitLaneService {
     private PitLaneDto convertToDto(PitLane pitLane) {
 
         List<PitKartDto> karts = pitLane.getKarts()
-
                 .stream()
 
                 .map(kart -> new PitKartDto(
@@ -224,9 +216,7 @@ public class PitLaneService {
 
         return pitLanes.stream()
 
-                .flatMap(lane ->
-                        lane.getKarts().stream()
-                )
+                .flatMap(lane -> lane.getKarts().stream())
 
                 .anyMatch(kart ->
                         kart.getKartNumber() == kartNumber
@@ -235,7 +225,7 @@ public class PitLaneService {
 
     public int getTotalKartCount() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             ensureInitialized();
 
@@ -245,28 +235,24 @@ public class PitLaneService {
 
     public int getPitKartCount() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             ensureInitialized();
 
             return pitLanes.stream()
-
                     .mapToInt(PitLane::getKartCount)
-
                     .sum();
         }
     }
 
     public int getTrackKartCount() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             ensureInitialized();
 
             int pitKartCount = pitLanes.stream()
-
                     .mapToInt(PitLane::getKartCount)
-
                     .sum();
 
             return allKarts.size() - pitKartCount;
@@ -275,7 +261,7 @@ public class PitLaneService {
 
     public long getKartPaceOffset(int kartNumber) {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             Kart kart = getKartForSwap(kartNumber);
 

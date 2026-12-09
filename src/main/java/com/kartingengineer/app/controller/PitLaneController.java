@@ -2,7 +2,7 @@ package com.kartingengineer.app.controller;
 
 import com.kartingengineer.app.dto.PitLaneDto;
 import com.kartingengineer.app.service.PitLaneService;
-import com.kartingengineer.app.service.SimulationService;
+import com.kartingengineer.app.service.TimingProviderManager;
 
 import org.springframework.web.bind.annotation.*;
 
@@ -15,15 +15,15 @@ public class PitLaneController {
 
     private final PitLaneService pitLaneService;
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager timingProviderManager;
 
     public PitLaneController(
             PitLaneService pitLaneService,
-            SimulationService simulationService) {
+            TimingProviderManager timingProviderManager) {
 
         this.pitLaneService = pitLaneService;
 
-        this.simulationService = simulationService;
+        this.timingProviderManager = timingProviderManager;
     }
 
     @GetMapping("/lanes")
@@ -35,7 +35,7 @@ public class PitLaneController {
     @GetMapping("/summary")
     public Map<String, Integer> getPitSummary() {
 
-        synchronized (simulationService.getEngine()) {
+        synchronized (timingProviderManager.getActiveProvider()) {
 
             return Map.of(
 
