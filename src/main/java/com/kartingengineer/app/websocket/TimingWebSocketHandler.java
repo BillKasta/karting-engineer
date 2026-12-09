@@ -28,6 +28,9 @@ public class TimingWebSocketHandler
 
     private final SimulationService simulationService;
 
+    private final TimingProviderManager
+            timingProviderManager;
+
     private final TimingService timingService;
 
     private final RaceConfigurationService
@@ -52,6 +55,7 @@ public class TimingWebSocketHandler
 
     public TimingWebSocketHandler(
             SimulationService simulationService,
+            TimingProviderManager timingProviderManager,
             TimingService timingService,
             RaceConfigurationService raceConfigurationService,
             PitLaneService pitLaneService,
@@ -63,6 +67,9 @@ public class TimingWebSocketHandler
             JsonMapper jsonMapper) {
 
         this.simulationService = simulationService;
+
+        this.timingProviderManager =
+                timingProviderManager;
 
         this.timingService = timingService;
 
@@ -128,12 +135,15 @@ public class TimingWebSocketHandler
             PitStopCounterDto pitStopCounter =
                     pitStopCounterService.getPitStopCounter();
 
-            Race race = engine.getRace();
+            TimingProviderManager.RaceData raceData =
+                    timingProviderManager.getRaceData();
+
+            Race race = raceData.race();
 
             List<TimingRow> standings =
                     timingService.calculateStandings(
                             race,
-                            engine.getAllLaps()
+                            raceData.laps()
                     );
 
             snapshot = new TimingSnapshot(
