@@ -3,7 +3,7 @@ package com.kartingengineer.app.service;
 import com.kartingengineer.app.dto.MyTeamDto;
 import com.kartingengineer.app.model.Race;
 import com.kartingengineer.app.model.Team;
-import com.kartingengineer.app.simulation.RaceSimulationEngine;
+import com.kartingengineer.app.provider.TimingDataProvider;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,24 +12,26 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class MyTeamService {
 
-    private final SimulationService simulationService;
+    private final TimingProviderManager
+            timingProviderManager;
 
     private Integer selectedTeamId;
 
     public MyTeamService(
-            SimulationService simulationService) {
+            TimingProviderManager timingProviderManager) {
 
-        this.simulationService = simulationService;
+        this.timingProviderManager =
+                timingProviderManager;
     }
 
     public MyTeamDto selectTeam(int teamId) {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             Team team = race.getTeams()
 
@@ -67,17 +69,17 @@ public class MyTeamService {
 
     public MyTeamDto getMyTeam() {
 
-        RaceSimulationEngine engine =
-                simulationService.getEngine();
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
 
-        synchronized (engine) {
+        synchronized (provider) {
 
             if (selectedTeamId == null) {
 
                 return emptySelection();
             }
 
-            Race race = engine.getRace();
+            Race race = provider.getRace();
 
             Team team = race.getTeams()
 
@@ -114,7 +116,10 @@ public class MyTeamService {
 
     public void clearSelection() {
 
-        synchronized (simulationService.getEngine()) {
+        TimingDataProvider provider =
+                timingProviderManager.getActiveProvider();
+
+        synchronized (provider) {
 
             selectedTeamId = null;
         }
