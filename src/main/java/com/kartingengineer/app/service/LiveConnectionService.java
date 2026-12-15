@@ -5,6 +5,7 @@ import com.kartingengineer.app.provider.LiveTimingProvider;
 import com.kartingengineer.app.provider.TimingProviderDetector;
 import com.kartingengineer.app.provider.common.*;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,6 +21,8 @@ public class LiveConnectionService {
 
     private final TimingProviderDetector detector;
 
+    private final LiveLapHistoryService liveLapHistoryService;
+
     private final Map<TimingProviderType, LiveTimingProvider>
             providers = new EnumMap<>(TimingProviderType.class);
 
@@ -34,15 +37,21 @@ public class LiveConnectionService {
     private ProviderConnectionInfo connectionInfo =
             disconnectedInfo();
 
+    @Autowired
     public LiveConnectionService(
             TimingProviderDetector detector,
-            List<LiveTimingProvider> availableProviders) {
+            List<LiveTimingProvider> availableProviders,
+            LiveLapHistoryService liveLapHistoryService) {
 
         this.detector = detector;
 
+        this.liveLapHistoryService =
+                liveLapHistoryService;
+
         for (LiveTimingProvider provider : availableProviders) {
 
-            TimingProviderType type = provider.getProviderType();
+            TimingProviderType type =
+                    provider.getProviderType();
 
             if (type == TimingProviderType.SIMULATION) {
 
@@ -60,10 +69,18 @@ public class LiveConnectionService {
         }
     }
 
-    public OperatingMode getOperatingMode() {
+    public LiveConnectionService(
+            TimingProviderDetector detector,
+            List<LiveTimingProvider> availableProviders) {
 
-        // The dashboard remains in simulation until
-        // live race integration is completed.
+        this(
+                detector,
+                availableProviders,
+                new LiveLapHistoryService()
+        );
+    }
+
+    public OperatingMode getOperatingMode() {
 
         return OperatingMode.SIMULATION;
     }
@@ -111,7 +128,16 @@ public class LiveConnectionService {
             );
         }
 
-        disconnect();
+        ProviderConnectionInfo disconnected =
+                disconnect();
+
+        if (disconnected.status() == ConnectionStatus.ERROR) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Previous provider could not be disconnected"
+            );
+        }
 
         final long generation;
 
@@ -123,12 +149,20 @@ public class LiveConnectionService {
 
             latestSnapshot = null;
 
+            liveLapHistoryService.clear(generation);
+
             connectionInfo = new ProviderConnectionInfo(
+
                     OperatingMode.LIVE,
+
                     connection.providerType(),
+
                     ConnectionStatus.CONNECTING,
+
                     null,
+
                     null,
+
                     "Connecting to live timing provider"
             );
         }
@@ -149,16 +183,24 @@ public class LiveConnectionService {
 
                 ++connectionGeneration;
 
-                connectedProvider = null;
-
                 latestSnapshot = null;
 
+                liveLapHistoryService.clear(
+                        connectionGeneration
+                );
+
                 connectionInfo = new ProviderConnectionInfo(
+
                         OperatingMode.LIVE,
+
                         connection.providerType(),
+
                         ConnectionStatus.ERROR,
+
                         null,
+
                         null,
+
                         "Live timing connection failed"
                 );
             }
@@ -166,6 +208,11 @@ public class LiveConnectionService {
             try {
 
                 provider.disconnect();
+
+                synchronized (stateLock) {
+
+                    connectedProvider = null;
+                }
 
             } catch (RuntimeException ignored) {
 
@@ -203,23 +250,37 @@ public class LiveConnectionService {
                         return;
                     }
 
+                    if (latestSnapshot != null
+                            && snapshot.receivedAt().isBefore(
+                            latestSnapshot.receivedAt()
+                    )) {
+
+                        return;
+                    }
+
+                    liveLapHistoryService.acceptSnapshot(
+
+                            generation,
+
+                            snapshot
+                    );
+
                     latestSnapshot = snapshot;
 
-                    connectionInfo =
-                            new ProviderConnectionInfo(
+                    connectionInfo = new ProviderConnectionInfo(
 
-                                    OperatingMode.LIVE,
+                            OperatingMode.LIVE,
 
-                                    providerType,
+                            providerType,
 
-                                    connectionInfo.status(),
+                            connectionInfo.status(),
 
-                                    connectionInfo.connectedAt(),
+                            connectionInfo.connectedAt(),
 
-                                    snapshot.receivedAt(),
+                            snapshot.receivedAt(),
 
-                                    connectionInfo.message()
-                            );
+                            connectionInfo.message()
+                    );
                 }
             }
 
@@ -250,21 +311,20 @@ public class LiveConnectionService {
                         connectedAt = Instant.now();
                     }
 
-                    connectionInfo =
-                            new ProviderConnectionInfo(
+                    connectionInfo = new ProviderConnectionInfo(
 
-                                    OperatingMode.LIVE,
+                            OperatingMode.LIVE,
 
-                                    providerType,
+                            providerType,
 
-                                    status,
+                            status,
 
-                                    connectedAt,
+                            connectedAt,
 
-                                    connectionInfo.lastUpdateAt(),
+                            connectionInfo.lastUpdateAt(),
 
-                                    statusMessage(status)
-                            );
+                            statusMessage(status)
+                    );
                 }
             }
         };
@@ -280,9 +340,11 @@ public class LiveConnectionService {
 
             previousProvider = connectedProvider;
 
-            connectedProvider = null;
-
             latestSnapshot = null;
+
+            liveLapHistoryService.clear(
+                    connectionGeneration
+            );
 
             connectionInfo = disconnectedInfo();
         }
@@ -293,17 +355,28 @@ public class LiveConnectionService {
 
                 previousProvider.disconnect();
 
+                synchronized (stateLock) {
+
+                    connectedProvider = null;
+                }
+
             } catch (RuntimeException exception) {
 
                 synchronized (stateLock) {
 
                     connectionInfo =
                             new ProviderConnectionInfo(
+
                                     OperatingMode.LIVE,
+
                                     previousProvider.getProviderType(),
+
                                     ConnectionStatus.ERROR,
+
                                     null,
+
                                     null,
+
                                     "Provider disconnection failed"
                             );
                 }
@@ -329,14 +402,46 @@ public class LiveConnectionService {
         }
     }
 
+    public LiveConnectionState getConnectionState() {
+
+        synchronized (stateLock) {
+
+            return new LiveConnectionState(
+
+                    connectionGeneration,
+
+                    connectionInfo,
+
+                    latestSnapshot
+            );
+        }
+    }
+
+    public record LiveConnectionState(
+
+            long connectionGeneration,
+
+            ProviderConnectionInfo connectionInfo,
+
+            LiveRaceSnapshot snapshot
+
+    ) {
+    }
+
     private static ProviderConnectionInfo disconnectedInfo() {
 
         return new ProviderConnectionInfo(
+
                 OperatingMode.SIMULATION,
+
                 TimingProviderType.SIMULATION,
+
                 ConnectionStatus.DISCONNECTED,
+
                 null,
+
                 null,
+
                 "No live timing connection"
         );
     }

@@ -1,0 +1,394 @@
+/* ======================================================
+   LIVE MODE - EXTENSIONS OF SHARED STYLE.CSS
+   ====================================================== */
+
+.live-mode {
+    color-scheme: dark;
+}
+
+/* HEADER */
+
+.live-mode .main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.mode-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.active-mode {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    opacity: 1 !important;
+}
+
+
+/* CONNECTION CONTROLS */
+
+.live-connection-form {
+    margin-bottom: 12px;
+}
+
+#liveTimingUrl {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+}
+
+#liveTimingUrl::placeholder {
+    color: var(--muted);
+}
+
+.disconnect-button {
+    background: #b91c1c;
+}
+
+.connection-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.connection-details strong {
+    color: var(--text);
+}
+
+#liveConnectionMessage:empty {
+    display: none;
+}
+
+#liveErrorMessage {
+    color: var(--red);
+    font-size: 13px;
+    margin: 8px 0;
+}
+
+
+/* SESSION DETAILS */
+
+.live-session-details {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.live-session-details h2 {
+    margin-bottom: 5px;
+}
+
+.live-session-details span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.timing-header-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+
+/* DASHBOARD */
+
+.live-mode .dashboard-layout.my-team-selected {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.live-mode .timing-area {
+    min-width: 0;
+}
+
+
+/* MY TEAM */
+
+#myTeamPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.my-team-heading {
+    background: #1e3a5f;
+    border: 1px solid #31577f;
+    border-radius: 8px;
+}
+
+.my-team-heading h2 {
+    color: #bfdbfe;
+}
+
+/*
+ * Existing live.js places Change My Team
+ * inside the selected-team state.
+ */
+
+.live-mode:has(.dashboard-layout.my-team-selected)
+#changeMyTeamButton {
+    display: inline-block;
+}
+
+
+/* TIMING TABLE */
+
+.live-mode tbody tr.my-team-row,
+.live-mode tbody tr.my-team-row:hover {
+    background: #1e3a5f;
+}
+
+.live-mode .my-team-row td {
+    border-bottom-color: #31577f;
+}
+
+.live-mode .my-team-row td:nth-child(2) {
+    color: #bfdbfe;
+    font-weight: bold;
+}
+
+.live-mode .best-lap {
+    color: var(--purple);
+    font-weight: bold;
+}
+
+.live-mode .my-team-button {
+    background: var(--panel-light);
+    border-color: #4b5563;
+    padding: 7px 10px;
+}
+
+.live-mode .pit-button {
+    background: #374151;
+    border-color: #4b5563;
+    padding: 7px 10px;
+}
+
+.live-mode .in-pit-row .pit-button {
+    color: var(--yellow);
+}
+
+.live-mode .in-pit-row .pit-button:disabled {
+    opacity: 0.8;
+}
+
+
+/* PIT LANES */
+
+.live-mode .pit-lane-title {
+    margin: 4px 0 10px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.live-mode .pit-kart {
+    margin: 8px 0;
+    padding: 10px 7px;
+    background: var(--panel-light);
+}
+
+.live-mode .pit-kart.next-kart {
+    border-color: #22c55e;
+    background: #153329;
+}
+
+.live-mode .pit-kart-number {
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.live-mode .pit-kart p {
+    margin: 8px 0 0;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.live-mode .kart-best {
+    color: var(--green);
+}
+
+.live-mode .kart-lap-count {
+    color: var(--muted);
+    font-size: 10px !important;
+    font-weight: normal !important;
+}
+
+.live-mode .pit-kart .success-text {
+    text-align: center;
+    font-size: 10px;
+}
+
+.live-mode .pit-exit {
+    margin: 10px 0;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+}
+
+
+/* STINT MONITOR */
+
+.live-mode #stintElapsed {
+    color: var(--green);
+}
+
+.live-mode #stintNumberLabel {
+    font-size: 11px;
+}
+
+.live-mode #stintMonitorStatus {
+    color: var(--muted);
+}
+
+.live-mode #pitCounterRemaining {
+    font-size: 11px;
+}
+
+.live-mode #pitCounterDetails {
+    line-height: 1.5;
+}
+
+.live-mode #pitCounterPanel .stint-progress-track {
+    margin-top: 5px;
+}
+
+.live-mode #stintProgress,
+.live-mode #pitCounterProgress {
+    background: var(--green);
+}
+
+.live-mode #stintWarningNotice {
+    color: var(--yellow);
+    border-color: var(--yellow);
+}
+
+
+/* PIT TIMER */
+
+.live-mode #pitTimerPanel {
+    --timer-color: var(--yellow);
+}
+
+.live-mode #pitTimerValue {
+    color: var(--timer-color);
+}
+
+.live-mode #pitTimerProgress {
+    background: var(--timer-color);
+}
+
+.live-mode .pit-timer-panel:has(
+    #pitTimerValue.success-text
+) {
+    border-color: var(--green);
+    --timer-color: var(--green);
+}
+
+.live-mode .pit-timer-panel:has(
+    #pitTimerValue.danger-text
+) {
+    border-color: var(--red);
+    --timer-color: var(--red);
+}
+
+
+/* STATUS COLORS */
+
+.live-mode .success-text {
+    color: var(--green) !important;
+}
+
+.live-mode .warning-text {
+    color: var(--yellow) !important;
+}
+
+.live-mode .danger-text {
+    color: var(--red) !important;
+}
+
+.live-mode .muted-text {
+    color: var(--muted) !important;
+}
+
+.live-mode .progress-fill.warning,
+.live-mode .stint-progress-fill.warning {
+    background: var(--yellow) !important;
+}
+
+.live-mode .progress-fill.danger,
+.live-mode .stint-progress-fill.danger {
+    background: var(--red) !important;
+}
+
+
+/* MODALS */
+
+.live-mode .lane-option {
+    padding: 16px;
+    background: var(--panel-light);
+    border-color: #4b5563;
+    font-size: 14px;
+    text-align: left;
+}
+
+.live-mode #minimumStintWarningDialog {
+    border-color: var(--yellow);
+}
+
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 1000px) {
+
+    #liveTimingUrl {
+        flex-basis: 100%;
+        min-width: 0;
+    }
+
+}
+
+@media (max-width: 500px) {
+
+    .mode-controls {
+        width: 100%;
+    }
+
+    .mode-controls button {
+        flex: 1;
+    }
+
+    .connection-details {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .live-session-details {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .live-mode .stint-metrics {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+}

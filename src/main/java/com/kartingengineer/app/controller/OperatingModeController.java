@@ -5,10 +5,14 @@ import com.kartingengineer.app.provider.common.LiveRaceSnapshot;
 import com.kartingengineer.app.provider.common.OperatingMode;
 import com.kartingengineer.app.provider.common.ProviderConnectionInfo;
 import com.kartingengineer.app.provider.common.TimingProviderType;
+import com.kartingengineer.app.service.DashboardModeService;
 import com.kartingengineer.app.service.LiveConnectionService;
+import com.kartingengineer.app.service.TimingProviderManager;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -18,18 +22,48 @@ public class OperatingModeController {
 
     private final LiveConnectionService liveConnectionService;
 
+    private final DashboardModeService dashboardModeService;
+
+    private final TimingProviderManager timingProviderManager;
+
     public OperatingModeController(
-            LiveConnectionService liveConnectionService) {
+            LiveConnectionService liveConnectionService,
+            DashboardModeService dashboardModeService,
+            TimingProviderManager timingProviderManager) {
 
         this.liveConnectionService = liveConnectionService;
+
+        this.dashboardModeService = dashboardModeService;
+
+        this.timingProviderManager = timingProviderManager;
     }
 
     @GetMapping
     public ModeResponse getMode() {
 
         return new ModeResponse(
-                liveConnectionService.getOperatingMode()
+                dashboardModeService.getOperatingMode()
         );
+    }
+
+    @PostMapping
+    public ModeResponse selectMode(
+            @RequestBody ModeRequest request) {
+
+        synchronized (timingProviderManager.getRaceLock()) {
+
+            OperatingMode selectedMode =
+                    dashboardModeService.selectMode(
+                            request.operatingMode()
+                    );
+
+            if (selectedMode == OperatingMode.SIMULATION) {
+
+                liveConnectionService.disconnect();
+            }
+
+            return new ModeResponse(selectedMode);
+        }
     }
 
     @GetMapping("/providers")
@@ -62,15 +96,29 @@ public class OperatingModeController {
     public ProviderConnectionInfo connect(
             @RequestBody LiveConnectionRequest request) {
 
-        return liveConnectionService.connect(
-                request.url()
-        );
+        synchronized (timingProviderManager.getRaceLock()) {
+
+            if (!dashboardModeService.isLiveMode()) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Select Live Mode before connecting"
+                );
+            }
+
+            return liveConnectionService.connect(
+                    request.url()
+            );
+        }
     }
 
     @PostMapping("/live/disconnect")
     public ProviderConnectionInfo disconnect() {
 
-        return liveConnectionService.disconnect();
+        synchronized (timingProviderManager.getRaceLock()) {
+
+            return liveConnectionService.disconnect();
+        }
     }
 
     @GetMapping("/live/status")
@@ -88,6 +136,13 @@ public class OperatingModeController {
                 .orElseGet(() ->
                         ResponseEntity.noContent().build()
                 );
+    }
+
+    public record ModeRequest(
+
+            OperatingMode operatingMode
+
+    ) {
     }
 
     public record ModeResponse(

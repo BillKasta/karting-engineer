@@ -28,6 +28,8 @@ public class TimingWebSocketHandler
 
     private final TimingProviderManager timingProviderManager;
 
+    private final DashboardModeService dashboardModeService;
+
     private final TimingService timingService;
 
     private final RaceConfigurationService raceConfigurationService;
@@ -47,56 +49,40 @@ public class TimingWebSocketHandler
     private final JsonMapper jsonMapper;
 
     public TimingWebSocketHandler(
-
             TimingProviderManager timingProviderManager,
-
+            DashboardModeService dashboardModeService,
             TimingService timingService,
-
             RaceConfigurationService raceConfigurationService,
-
             PitLaneService pitLaneService,
-
             MyTeamService myTeamService,
-
             PitTimerService pitTimerService,
-
             PitStopCounterService pitStopCounterService,
-
             StintMonitoringService stintMonitoringService,
-
             StintWarningService stintWarningService,
-
             JsonMapper jsonMapper) {
 
-        this.timingProviderManager =
-                timingProviderManager;
+        this.timingProviderManager = timingProviderManager;
 
-        this.timingService =
-                timingService;
+        this.dashboardModeService = dashboardModeService;
+
+        this.timingService = timingService;
 
         this.raceConfigurationService =
                 raceConfigurationService;
 
-        this.pitLaneService =
-                pitLaneService;
+        this.pitLaneService = pitLaneService;
 
-        this.myTeamService =
-                myTeamService;
+        this.myTeamService = myTeamService;
 
-        this.pitTimerService =
-                pitTimerService;
+        this.pitTimerService = pitTimerService;
 
-        this.pitStopCounterService =
-                pitStopCounterService;
+        this.pitStopCounterService = pitStopCounterService;
 
-        this.stintMonitoringService =
-                stintMonitoringService;
+        this.stintMonitoringService = stintMonitoringService;
 
-        this.stintWarningService =
-                stintWarningService;
+        this.stintWarningService = stintWarningService;
 
-        this.jsonMapper =
-                jsonMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -126,6 +112,11 @@ public class TimingWebSocketHandler
 
         synchronized (timingProviderManager.getRaceLock()) {
 
+            if (!dashboardModeService.isSimulationMode()) {
+
+                return;
+            }
+
             StintStatusDto stintStatus =
                     stintMonitoringService.getMyTeamStint();
 
@@ -150,25 +141,15 @@ public class TimingWebSocketHandler
                     );
 
             snapshot = new TimingSnapshot(
-
                     race,
-
                     standings,
-
                     timingProviderManager.getSimulationSpeed(),
-
                     raceConfigurationService.getConfiguration(),
-
                     pitLaneService.getPitLanes(),
-
                     myTeamService.getMyTeam(),
-
                     pitTimer,
-
                     pitStopCounter,
-
                     stintStatus,
-
                     stintWarnings
             );
         }

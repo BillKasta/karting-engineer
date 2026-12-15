@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Karting Engineer - Live Mode</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="live.css">
+
+    <script src="live.js" defer></script>
+</head>
+
+<body class="live-mode">
+
+<header class="main-header">
+
+    <div>
+        <h1>KARTING ENGINEER</h1>
+        <p>Endurance Race Assistant</p>
+    </div>
+
+    <div class="mode-controls">
+
+        <button id="simulationModeButton"
+                class="secondary-button">
+            SIMULATION MODE
+        </button>
+
+        <button class="active-mode" disabled>
+            LIVE MODE
+        </button>
+
+    </div>
+
+</header>
+
+<main>
+
+    <!-- RACE INFORMATION -->
+
+    <section class="race-info">
+
+        <div class="info-card">
+            <span>ELAPSED TIME</span>
+            <strong id="liveElapsedTime">—</strong>
+        </div>
+
+        <div class="info-card">
+            <span>REMAINING TIME</span>
+            <strong id="liveRemainingTime">—</strong>
+        </div>
+
+        <div class="info-card">
+            <span>RACE STATUS</span>
+            <strong id="liveSessionStatus">—</strong>
+        </div>
+
+        <div class="info-card">
+            <span>CONNECTION</span>
+            <strong id="providerStatus"
+                    class="disconnected">
+                DISCONNECTED
+            </strong>
+        </div>
+
+    </section>
+
+    <!-- LIVE CONNECTION CONTROLS -->
+
+    <form id="liveConnectionForm"
+          class="controls live-connection-form">
+
+        <input id="liveTimingUrl"
+               type="url"
+               aria-label="Live timing URL"
+               placeholder="Paste live timing URL"
+               required>
+
+        <button id="connectButton"
+                type="submit"
+                class="primary-button">
+            CONNECT
+        </button>
+
+        <button id="disconnectButton"
+                type="button"
+                class="disconnect-button">
+            DISCONNECT
+        </button>
+
+        <button id="configurationButton"
+                type="button"
+                class="secondary-button"
+                disabled>
+            RACE CONFIGURATION
+        </button>
+
+    </form>
+
+    <div class="connection-details">
+
+        <span>
+            Provider:
+            <strong id="providerName">—</strong>
+        </span>
+
+        <span>
+            Dashboard:
+            <strong id="dashboardConnection">
+                CONNECTING
+            </strong>
+        </span>
+
+        <span>
+            Last update:
+            <strong id="lastUpdate">—</strong>
+        </span>
+
+    </div>
+
+    <p id="liveConnectionMessage"
+       class="configuration-status"
+       role="status">
+    </p>
+
+    <p id="configurationStatus"
+       class="configuration-status">
+        Race configuration required
+    </p>
+
+    <p id="liveErrorMessage"
+       class="error-message"
+       role="alert"
+       hidden>
+    </p>
+
+    <section class="live-session-details">
+
+        <div>
+            <h2 id="sessionName">
+                Waiting for race data
+            </h2>
+
+            <span id="sessionType">—</span>
+        </div>
+
+        <span>
+            Participants:
+            <strong id="participantCount">—</strong>
+        </span>
+
+    </section>
+
+    <!-- MAIN DASHBOARD -->
+
+    <div class="dashboard dashboard-layout">
+
+        <!-- LEFT: PIT LANES -->
+
+        <section id="pitSection"
+                 class="pit-section">
+
+            <div class="section-header">
+
+                <h2>PIT LANES</h2>
+
+                <span id="pitLaneCount">
+                    0
+                </span>
+
+            </div>
+
+            <div id="pitLanes"
+                 class="pit-lanes">
+
+                <p class="empty-message">
+                    Configure the race to initialize pit lanes.
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- RIGHT: TIMING AREA -->
+
+        <div class="timing-area">
+
+            <section class="timing-section">
+
+                <div class="section-header">
+
+                    <h2>LIVE TIMING</h2>
+
+                    <div class="timing-header-controls">
+
+                        <span id="liveDataStatus">
+                            Waiting for data
+                        </span>
+
+                        <button id="changeMyTeamButton"
+                                class="text-button"
+                                hidden>
+                            Change My Team
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                        <tr>
+
+                            <th scope="col">POS</th>
+                            <th scope="col">TEAM</th>
+                            <th scope="col">KART</th>
+                            <th scope="col">LAPS</th>
+                            <th scope="col">LAST LAP</th>
+                            <th scope="col">BEST LAP</th>
+                            <th scope="col">GAP</th>
+                            <th scope="col">INTERVAL</th>
+                            <th scope="col">PIT</th>
+
+                            <th scope="col"
+                                id="myTeamColumn">
+                                MY TEAM
+                            </th>
+
+                        </tr>
+                        </thead>
+
+                        <tbody id="liveTimingBody">
+
+                        <tr>
+                            <td colspan="10"
+                                class="empty-message">
+                                No live race data available.
+                            </td>
+                        </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+            <!-- MY TEAM -->
+
+            <div id="myTeamPanel" hidden>
+
+                <div class="section-header my-team-heading">
+
+                    <h2 id="myTeamName">—</h2>
+
+                    <span id="myTeamKart">—</span>
+
+                </div>
+
+                <!-- STINT MONITOR -->
+
+                <section id="stintMonitorPanel"
+                         class="stint-monitor-panel"
+                         hidden>
+
+                    <div class="section-header">
+
+                        <h2>MY TEAM — STINT MONITOR</h2>
+
+                        <button id="setStintStartButton"
+                                class="text-button">
+                            SET STINT TIME
+                        </button>
+
+                    </div>
+
+                    <div class="stint-monitor-content">
+
+                        <div class="stint-metrics">
+
+                            <div class="stint-metric">
+
+                                <span id="stintNumberLabel">
+                                    CURRENT STINT
+                                </span>
+
+                                <strong id="stintElapsed">
+                                    —
+                                </strong>
+
+                            </div>
+
+                            <div class="stint-metric">
+
+                                <span>MIN STINT</span>
+
+                                <strong id="stintMinimum">
+                                    —
+                                </strong>
+
+                            </div>
+
+                            <div class="stint-metric">
+
+                                <span>MAX STINT</span>
+
+                                <strong id="stintMaximum">
+                                    —
+                                </strong>
+
+                            </div>
+
+                            <div id="pitCounterPanel"
+                                 class="stint-metric"
+                                 hidden>
+
+                                <span>MANDATORY PITS</span>
+
+                                <strong id="pitCounterCompleted">
+                                    0 / 0
+                                </strong>
+
+                                <small id="pitCounterRemaining">
+                                </small>
+
+                                <small id="pitCounterDetails">
+                                </small>
+
+                                <div class="stint-progress-track">
+
+                                    <div id="pitCounterProgress"
+                                         class="progress-fill">
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="stint-progress-track">
+
+                            <div id="stintProgress"
+                                 class="stint-progress-fill">
+                            </div>
+
+                        </div>
+
+                        <p id="stintMonitorStatus"
+                           class="stint-monitor-status">
+                        </p>
+
+                        <p id="stintWarningNotice"
+                           class="stint-warning-notice"
+                           role="alert"
+                           hidden>
+                        </p>
+
+                    </div>
+
+                </section>
+
+                <!-- PIT TIMER -->
+
+                <section id="pitTimerPanel"
+                         class="pit-timer-panel"
+                         hidden>
+
+                    <div class="section-header">
+
+                        <h2>MY TEAM — PIT TIMER</h2>
+
+                    </div>
+
+                    <div id="pitTimerValue"
+                         class="pit-timer-value">
+                        —
+                    </div>
+
+                    <div class="pit-timer-minimum">
+
+                        Minimum:
+
+                        <span id="pitTimerMinimum">
+                            —
+                        </span>
+
+                    </div>
+
+                    <div class="progress-track">
+
+                        <div id="pitTimerProgress"
+                             class="progress-fill">
+                        </div>
+
+                    </div>
+
+                    <p id="pitTimerStatus"
+                       class="pit-timer-status">
+                    </p>
+
+                </section>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</main>
+
+<!-- RACE CONFIGURATION MODAL -->
+
+<dialog id="configurationDialog"
+        aria-labelledby="configurationTitle">
+
+    <form id="configurationForm">
+
+        <div class="dialog-header">
+
+            <h2 id="configurationTitle">
+                RACE CONFIGURATION
+            </h2>
+
+        </div>
+
+        <label for="laneCountInput">
+            Number of pit lanes *
+        </label>
+
+        <input id="laneCountInput"
+               type="number"
+               min="1"
+               max="10"
+               value="1"
+               required>
+
+        <div class="form-grid">
+
+            <div>
+
+                <label for="minStintInput">
+                    Minimum Stint (minutes)
+                </label>
+
+                <input id="minStintInput"
+                       type="number"
+                       min="1"
+                       placeholder="Optional">
+
+            </div>
+
+            <div>
+
+                <label for="maxStintInput">
+                    Maximum Stint (minutes)
+                </label>
+
+                <input id="maxStintInput"
+                       type="number"
+                       min="1"
+                       placeholder="Optional">
+
+            </div>
+
+            <div>
+
+                <label for="minPitInput">
+                    Minimum Pit Time (seconds) *
+                </label>
+
+                <input id="minPitInput"
+                       type="number"
+                       min="1"
+                       value="120"
+                       required>
+
+            </div>
+
+            <div>
+
+                <label for="minimumPitStopsInput">
+                    Minimum Pit Stops
+                </label>
+
+                <input id="minimumPitStopsInput"
+                       type="number"
+                       min="0"
+                       placeholder="Optional">
+
+            </div>
+
+        </div>
+
+        <fieldset>
+
+            <legend>INITIAL PIT KARTS</legend>
+
+            <p class="form-hint">
+                Enter the actual kart numbers, separated by commas.
+                The first number is the next kart to exit.
+            </p>
+
+            <div id="initialPitKarts"></div>
+
+        </fieldset>
+
+        <p id="configurationError"
+           class="form-error"
+           role="alert"
+           hidden>
+        </p>
+
+        <div class="dialog-actions">
+
+            <button type="button"
+                    id="resetConfigurationButton"
+                    class="disconnect-button">
+                RESET CONFIGURATION
+            </button>
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="configurationDialog">
+                CLOSE
+            </button>
+
+            <button type="submit"
+                    id="saveConfigurationButton"
+                    class="primary-button">
+                SAVE CONFIGURATION
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<!-- PIT LANE SELECTION MODAL -->
+
+<dialog id="pitDialog"
+        aria-labelledby="pitDialogTitle">
+
+    <div class="dialog-header">
+
+        <h2 id="pitDialogTitle">
+            SELECT PIT LANE
+        </h2>
+
+    </div>
+
+    <p id="pitDialogTeam"></p>
+
+    <div id="pitLaneOptions"
+         class="pit-lane-options">
+    </div>
+
+    <div class="dialog-actions">
+
+        <button type="button"
+                class="secondary-button"
+                data-close="pitDialog">
+            CANCEL
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- MINIMUM STINT WARNING -->
+
+<dialog id="minimumStintWarningDialog"
+        aria-labelledby="minimumStintWarningTitle">
+
+    <div class="dialog-header">
+
+        <h2 id="minimumStintWarningTitle">
+            MINIMUM STINT WARNING
+        </h2>
+
+    </div>
+
+    <p id="minimumStintWarningMessage"
+       class="minimum-warning-message">
+    </p>
+
+    <div class="dialog-actions">
+
+        <button id="cancelStintWarningButton"
+                class="secondary-button">
+            CANCEL
+        </button>
+
+        <button id="continuePitButton"
+                class="warning-button">
+            CONTINUE TO PIT
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- MANUAL STINT TIME -->
+
+<dialog id="stintStartDialog"
+        aria-labelledby="stintStartTitle">
+
+    <form id="stintStartForm">
+
+        <div class="dialog-header">
+
+            <h2 id="stintStartTitle">
+                SET CURRENT STINT TIME
+            </h2>
+
+        </div>
+
+        <p class="form-hint">
+            Enter the current elapsed stint time.
+            This time will be marked as estimated.
+        </p>
+
+        <div class="form-grid">
+
+            <div>
+
+                <label for="stintMinutesInput">
+                    Minutes
+                </label>
+
+                <input id="stintMinutesInput"
+                       type="number"
+                       min="0"
+                       max="1440"
+                       value="0"
+                       required>
+
+            </div>
+
+            <div>
+
+                <label for="stintSecondsInput">
+                    Seconds
+                </label>
+
+                <input id="stintSecondsInput"
+                       type="number"
+                       min="0"
+                       max="59"
+                       value="0"
+                       required>
+
+            </div>
+
+        </div>
+
+        <p id="stintStartError"
+           class="form-error"
+           role="alert"
+           hidden>
+        </p>
+
+        <div class="dialog-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="stintStartDialog">
+                CANCEL
+            </button>
+
+            <button type="submit"
+                    class="primary-button">
+                SAVE
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<footer>
+    Karting Engineer | Live Mode | V0.3 Development
+</footer>
+
+</body>
+</html>
