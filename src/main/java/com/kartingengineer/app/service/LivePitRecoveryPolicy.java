@@ -24,31 +24,40 @@ public final class LivePitRecoveryPolicy {
         }
 
         if (snapshot.receivedAt() == null
+
                 || stop.entryTimestamp() == null
+
                 || !snapshot.receivedAt()
                 .isAfter(stop.entryTimestamp())) {
 
             return false;
         }
 
-        if (stop.sessionId() == null
-                || !Objects.equals(
+        /*
+         * RaceFacer does not currently provide
+         * a confirmed session ID.
+         *
+         * Connection and configuration context
+         * are checked by LivePitService.
+         */
+
+        if (!Objects.equals(
                 stop.sessionId(),
-                snapshot.sessionId()
-        )) {
+                snapshot.sessionId())) {
 
             return false;
         }
 
         if (snapshot.sessionStatus() == LiveSessionStatus.WAITING
-                || snapshot.sessionStatus() == LiveSessionStatus.PAUSED
-                || snapshot.sessionStatus() == LiveSessionStatus.FINISHED) {
+                || snapshot.sessionStatus() == LiveSessionStatus.PAUSED) {
 
             return false;
         }
 
         if (stop.lapNumberAtEntry() == null
+
                 || stop.lapNumberAtEntry() < 0
+
                 || stop.participantId() == null) {
 
             return false;
@@ -56,12 +65,12 @@ public final class LivePitRecoveryPolicy {
 
         LiveTimingEntry participant = null;
 
-        for (LiveTimingEntry entry : snapshot.entries()) {
+        for (LiveTimingEntry entry :
+                snapshot.entries()) {
 
             if (Objects.equals(
                     entry.participantId(),
-                    stop.participantId()
-            )) {
+                    stop.participantId())) {
 
                 if (participant != null) {
 
@@ -72,12 +81,8 @@ public final class LivePitRecoveryPolicy {
             }
         }
 
-        if (participant == null) {
-
-            return false;
-        }
-
-        if (participant.totalLaps() == null) {
+        if (participant == null
+                || participant.totalLaps() == null) {
 
             return false;
         }
@@ -85,47 +90,37 @@ public final class LivePitRecoveryPolicy {
         long expectedLap =
                 (long) stop.lapNumberAtEntry() + 1L;
 
-        if (participant.totalLaps() <= expectedLap) {
-
-            return false;
-        }
-
-        if (!Objects.equals(
-                participant.kartNumber(),
-                stop.outgoingKartNumber()
-        )) {
-
-            return false;
-        }
-
-        if (Boolean.TRUE.equals(participant.inPit())) {
-
-            return false;
-        }
-
-        if (participant.lastLapMillis() == null
-                || participant.lastLapMillis() <= 0) {
+        if (participant.totalLaps() < expectedLap) {
 
             return false;
         }
 
         if (participant.lastLapTimestamp() != null
+
                 && participant.lastLapTimestamp()
                 .isBefore(stop.entryTimestamp())) {
 
             return false;
         }
 
-        long kartAssignments = snapshot.entries()
-                .stream()
-                .filter(entry ->
-                        Objects.equals(
-                                entry.kartNumber(),
-                                stop.outgoingKartNumber()
-                        )
-                )
-                .count();
+        /*
+         * Case 1:
+         * More than one lap has been completed.
+         * The original pit lap time is unknown.
+         */
 
-        return kartAssignments == 1;
+        if (participant.totalLaps() > expectedLap) {
+
+            return true;
+        }
+
+        /*
+         * Case 2:
+         * The next lap has been recorded,
+         * but its time is missing or invalid.
+         */
+
+        return participant.lastLapMillis() == null
+                || participant.lastLapMillis() <= 0;
     }
 }

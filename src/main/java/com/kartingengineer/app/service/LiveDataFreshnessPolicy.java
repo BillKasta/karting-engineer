@@ -13,6 +13,9 @@ public final class LiveDataFreshnessPolicy {
     private static final Duration PIXELCOM_MAX_AGE =
             Duration.ofSeconds(90);
 
+    private static final Duration RACEFACER_MAX_AGE =
+            Duration.ofSeconds(60);
+
     private static final Duration PIT_ACTION_MAX_AGE =
             Duration.ofSeconds(10);
 
@@ -25,6 +28,11 @@ public final class LiveDataFreshnessPolicy {
         if (providerType == TimingProviderType.PIXELCOM) {
 
             return PIXELCOM_MAX_AGE;
+        }
+
+        if (providerType == TimingProviderType.RACEFACER) {
+
+            return RACEFACER_MAX_AGE;
         }
 
         return DEFAULT_MAX_AGE;

@@ -417,6 +417,31 @@ public class LiveConnectionService {
         }
     }
 
+    public Instant getObservedLapStart(
+            long generation,
+            LiveRaceSnapshot snapshot,
+            String participantId,
+            Integer lapNumber) {
+
+        synchronized (stateLock) {
+
+            if (generation != connectionGeneration
+                    || snapshot != latestSnapshot
+                    || connectionInfo.status()
+                    != ConnectionStatus.CONNECTED) {
+
+                return null;
+            }
+
+            return liveLapHistoryService.getObservedLapStart(
+                    generation,
+                    snapshot,
+                    participantId,
+                    lapNumber
+            );
+        }
+    }
+
     public record LiveConnectionState(
 
             long connectionGeneration,

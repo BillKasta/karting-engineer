@@ -2,9 +2,6 @@
 
 const $ = id => document.getElementById(id);
 
-const MAX_DATA_AGE = 10000;
-const PIXELCOM_MAX_DATA_AGE = 90000;
-const PIT_ACTION_MAX_DATA_AGE = 10000;
 const MAX_DASHBOARD_AGE = 3500;
 
 const PREPARATION_API = "/api/live/configuration/preparation";
@@ -1170,8 +1167,7 @@ function renderTimingTable(snapshot) {
             entry.participantId === selectedId;
 
         const inPit =
-            activePitIds.has(entry.participantId) ||
-            entry.inPit === true;
+            activePitIds.has(entry.participantId);
 
         if (isMyTeam) {
             row.classList.add("my-team-row");
@@ -1369,16 +1365,14 @@ function renderMyTeam(team) {
 
     $("myTeamPanel").hidden = !selected;
 
-    $("pitSection").hidden = selected;
+    $("pitSection").hidden = false;
 
     $("myTeamColumn").hidden = selected;
 
     $("changeMyTeamButton").hidden = !selected;
 
     document.querySelector(".dashboard-layout")
-        .classList.toggle(
-        "my-team-selected", selected
-    );
+        .classList.remove("my-team-selected");
 
     if (!selected) {
         return;
@@ -1879,6 +1873,40 @@ function renderPitTimer(timer) {
     $("pitTimerMinimum").textContent =
         formatLapTime(timer.minimumMillis);
 
+    const internal = timer.internalElapsedMillis;
+
+    const official = timer.elapsedMillis;
+
+    const comparable =
+        timer.completed === true &&
+        Number.isFinite(internal) &&
+        internal >= 0 &&
+        Number.isFinite(official) &&
+        official > 0;
+
+    $("pitTimerOfficialLabel").hidden =
+        !(timer.completed && Number.isFinite(official));
+
+    $("pitTimerComparison").hidden =
+        !comparable;
+
+    $("pitTimerInternal").textContent = comparable
+
+        ? (timer.internalEstimated ? "~" : "") +
+            formatLapTime(internal)
+
+        : "—";
+
+    const difference =
+        comparable ? internal - official : 0;
+
+    $("pitTimerDifference").textContent = comparable
+
+        ? (difference >= 0 ? "+" : "") +
+            (difference / 1000).toFixed(3) + " s"
+
+        : "—";
+
     let tone = "neutral";
 
     let message = formatStatus(timer.status);
@@ -1916,7 +1944,7 @@ function renderPitTimer(timer) {
     if (timer.status === "ESTIMATED") {
 
         message =
-            "Time since PIT declaration. Minimum not verified.";
+            "Estimated timer start. Minimum not verified.";
     }
 
     if (recovered) {
@@ -2293,6 +2321,8 @@ function hasFreshRaceData(forPitAction = false) {
         !socketConnected ||
         !snapshot?.raceSnapshot ||
 
+        snapshot.operatingMode !== "LIVE" ||
+
         snapshot.connectionInfo?.status !==
         "CONNECTED" ||
 
@@ -2302,22 +2332,32 @@ function hasFreshRaceData(forPitAction = false) {
         return false;
     }
 
+    const race = snapshot.raceSnapshot;
+
+    if (
+        !race.providerType ||
+
+        race.providerType !==
+        snapshot.connectionInfo?.providerType ||
+
+        !Array.isArray(race.entries) ||
+
+        race.entries.length === 0
+    ) {
+        return false;
+    }
+
     const timestamp =
-        parseTimestamp(snapshot.raceSnapshot.receivedAt);
+        parseTimestamp(race.receivedAt);
 
     if (!Number.isFinite(timestamp)) {
         return false;
     }
 
-    const age = Date.now() - timestamp;
+    // Snapshot age alone must not block race actions.
+    // Provider health is maintained by the backend.
 
-    const maximumAge = forPitAction
-        ? PIT_ACTION_MAX_DATA_AGE
-        : snapshot.raceSnapshot.providerType === "PIXELCOM"
-            ? PIXELCOM_MAX_DATA_AGE
-            : MAX_DATA_AGE;
-
-    return age >= 0 && age <= maximumAge;
+    return true;
 }
 
 function updateDataAge() {

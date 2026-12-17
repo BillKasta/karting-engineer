@@ -14,6 +14,10 @@ class LiveDataFreshnessPolicyTest {
     private final Instant now =
             Instant.parse("2026-12-09T15:00:00Z");
 
+    // ==================================================
+    // PROVIDER DATA AGE LIMITS
+    // ==================================================
+
     @Test
     void shouldUse90SecondsForPixelcom() {
 
@@ -26,10 +30,10 @@ class LiveDataFreshnessPolicyTest {
     }
 
     @Test
-    void shouldUse10SecondsForRaceFacer() {
+    void shouldUse60SecondsForRaceFacer() {
 
         assertEquals(
-                Duration.ofSeconds(10),
+                Duration.ofSeconds(60),
                 LiveDataFreshnessPolicy.getMaximumDataAge(
                         TimingProviderType.RACEFACER
                 )
@@ -46,6 +50,10 @@ class LiveDataFreshnessPolicyTest {
                 )
         );
     }
+
+    // ==================================================
+    // PIXELCOM DATA FRESHNESS
+    // ==================================================
 
     @Test
     void shouldAcceptPixelcomDataAfter60Seconds() {
@@ -83,10 +91,26 @@ class LiveDataFreshnessPolicyTest {
         );
     }
 
+    // ==================================================
+    // RACEFACER DATA FRESHNESS
+    // ==================================================
+
     @Test
     void shouldRejectStaleRaceFacerData() {
 
         assertFalse(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        now.minusSeconds(61),
+                        now
+                )
+        );
+    }
+
+    @Test
+    void shouldAcceptRaceFacerDataAfter10Seconds() {
+
+        assertTrue(
                 LiveDataFreshnessPolicy.isFresh(
                         TimingProviderType.RACEFACER,
                         now.minusSeconds(11),
@@ -94,6 +118,74 @@ class LiveDataFreshnessPolicyTest {
                 )
         );
     }
+
+    @Test
+    void shouldAcceptRaceFacerDataAfter35Seconds() {
+
+        assertTrue(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        now.minusSeconds(35),
+                        now
+                )
+        );
+    }
+
+    @Test
+    void shouldAcceptRaceFacerDataAt60Seconds() {
+
+        assertTrue(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        now.minusSeconds(60),
+                        now
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectRaceFacerDataImmediatelyAfterLimit() {
+
+        assertFalse(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        now.minusSeconds(60).minusMillis(1),
+                        now
+                )
+        );
+    }
+
+    // ==================================================
+    // KART TIMER DATA FRESHNESS
+    // ==================================================
+
+    @Test
+    void shouldAcceptKartTimerDataAt10Seconds() {
+
+        assertTrue(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.KART_TIMER,
+                        now.minusSeconds(10),
+                        now
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectStaleKartTimerData() {
+
+        assertFalse(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.KART_TIMER,
+                        now.minusSeconds(11),
+                        now
+                )
+        );
+    }
+
+    // ==================================================
+    // INVALID TIMESTAMPS
+    // ==================================================
 
     @Test
     void shouldRejectMissingTimestamp() {
@@ -118,6 +210,22 @@ class LiveDataFreshnessPolicyTest {
                 )
         );
     }
+
+    @Test
+    void shouldRejectFutureRaceFacerTimestamp() {
+
+        assertFalse(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        now.plusSeconds(5),
+                        now
+                )
+        );
+    }
+
+    // ==================================================
+    // STRICT PIT ACTION DATA FRESHNESS
+    // ==================================================
 
     @Test
     void shouldAcceptFreshPitActionData() {
@@ -147,6 +255,28 @@ class LiveDataFreshnessPolicyTest {
         assertTrue(
                 LiveDataFreshnessPolicy.isFreshForPitAction(
                         now.minusSeconds(10),
+                        now
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectPitActionWithGenerallyFreshRaceFacerData() {
+
+        Instant receivedAt =
+                now.minusSeconds(35);
+
+        assertTrue(
+                LiveDataFreshnessPolicy.isFresh(
+                        TimingProviderType.RACEFACER,
+                        receivedAt,
+                        now
+                )
+        );
+
+        assertFalse(
+                LiveDataFreshnessPolicy.isFreshForPitAction(
+                        receivedAt,
                         now
                 )
         );

@@ -40,71 +40,52 @@ class LivePitCompletionTest {
 
         LiveRaceConfiguration configuration =
                 new LiveRaceConfiguration(
-
                         1,
                         15,
                         30,
                         120,
                         5,
-
                         List.of(
                                 List.of(21, 22, 23)
                         )
                 );
 
         when(configurationService.getConfiguration())
-
                 .thenReturn(
-
                         new LiveRaceConfigurationDto(
-
                                 true,
-
                                 1L,
-
                                 TimingProviderType.PIXELCOM,
-
                                 "race-1",
-
                                 "Endurance Race",
-
                                 configuration
                         )
                 );
 
         publishSnapshot(
-
                 13,
-
                 20,
-
                 53000L,
-
                 null,
-
                 Instant.now().minusMillis(100)
         );
 
         declaredStop = service.performPitStop(
-
                 new LivePitStopRequest(
-
                         1L,
-
                         "race-1",
-
                         "Endurance Race",
-
                         "29",
-
                         1,
-
                         13,
-
                         20
                 )
         );
     }
+
+    // ==================================================
+    // TEST DATA
+    // ==================================================
 
     private void publishSnapshot(
             int kartNumber,
@@ -115,85 +96,51 @@ class LivePitCompletionTest {
 
         LiveTimingEntry entry =
                 new LiveTimingEntry(
-
                         "29",
-
                         "Team Alpha",
-
                         null,
-
                         1,
-
                         kartNumber,
-
                         totalLaps,
-
                         lapTime,
-
                         52000L,
-
                         LiveTimingGap.unknown(),
-
                         LiveTimingGap.unknown(),
-
                         inPit,
-
                         null
                 );
 
         LiveRaceSnapshot snapshot =
                 new LiveRaceSnapshot(
-
                         TimingProviderType.PIXELCOM,
-
                         "race-1",
-
                         "Endurance Race",
-
                         LiveSessionType.ENDURANCE,
-
                         LiveSessionStatus.RUNNING,
-
                         7200000L,
-
                         1200000L,
-
                         6000000L,
-
                         null,
-
                         receivedAt,
-
                         List.of(entry)
                 );
 
         ProviderConnectionInfo info =
                 new ProviderConnectionInfo(
-
                         OperatingMode.LIVE,
-
                         TimingProviderType.PIXELCOM,
-
                         ConnectionStatus.CONNECTED,
-
                         receivedAt,
-
                         receivedAt,
-
                         "Test connection"
                 );
 
         when(connectionService.getConnectionState())
-
                 .thenReturn(
-
                         new LiveConnectionService
                                 .LiveConnectionState(
-
                                 1L,
-
                                 info,
-
                                 snapshot
                         )
                 );
@@ -209,6 +156,10 @@ class LivePitCompletionTest {
 
         return Instant.now();
     }
+
+    // ==================================================
+    // PIT STOP COMPLETION
+    // ==================================================
 
     @Test
     void shouldCompleteOnExpectedNextLap() {
@@ -259,7 +210,7 @@ class LivePitCompletionTest {
     }
 
     @Test
-    void shouldNotCompleteWithWrongKart() {
+    void shouldCompleteRegardlessOfProviderKartNumber() {
 
         publishSnapshot(
                 22,
@@ -271,8 +222,39 @@ class LivePitCompletionTest {
 
         service.updatePitStops();
 
-        assertNotNull(
+        assertNull(
                 service.getActivePitStop("29")
+        );
+
+        LivePitStop completed =
+                service.getLastCompletedPitStop("29");
+
+        assertNotNull(completed);
+
+        assertTrue(completed.isCompleted());
+
+        assertFalse(completed.isRecovered());
+
+        assertEquals(
+                125000L,
+                completed.pitLapTimeMillis()
+        );
+
+        // Preserve the manually assigned kart.
+
+        assertEquals(
+                21,
+                completed.outgoingKartNumber()
+        );
+
+        assertEquals(
+                13,
+                completed.incomingKartNumber()
+        );
+
+        assertEquals(
+                declaredStop.pitStopId(),
+                completed.pitStopId()
         );
     }
 
@@ -296,8 +278,6 @@ class LivePitCompletionTest {
 
         service.updatePitStops();
 
-        // The pit stop must no longer be active.
-
         assertNull(
                 service.getActivePitStop("29")
         );
@@ -306,8 +286,6 @@ class LivePitCompletionTest {
                 service.getLastCompletedPitStop("29");
 
         assertNotNull(recovered);
-
-        // The kart change has been recognized.
 
         assertTrue(recovered.isCompleted());
 
@@ -380,7 +358,7 @@ class LivePitCompletionTest {
     }
 
     @Test
-    void shouldNotCompleteWithoutLapTime() {
+    void shouldCompleteAsUnverifiedWithoutLapTime() {
 
         publishSnapshot(
                 21,
@@ -392,13 +370,36 @@ class LivePitCompletionTest {
 
         service.updatePitStops();
 
-        assertNotNull(
+        assertNull(
                 service.getActivePitStop("29")
+        );
+
+        LivePitStop completed =
+                service.getLastCompletedPitStop("29");
+
+        assertNotNull(completed);
+
+        assertTrue(completed.isCompleted());
+
+        assertTrue(completed.isRecovered());
+
+        assertNull(
+                completed.pitLapTimeMillis()
+        );
+
+        assertEquals(
+                declaredStop.pitStopId(),
+                completed.pitStopId()
+        );
+
+        assertEquals(
+                1,
+                service.getPitState().completedPitStops()
         );
     }
 
     @Test
-    void shouldNotCompleteWhileStillInPit() {
+    void shouldCompleteRegardlessOfProviderPitFlag() {
 
         publishSnapshot(
                 21,
@@ -410,10 +411,38 @@ class LivePitCompletionTest {
 
         service.updatePitStops();
 
-        assertNotNull(
+        assertNull(
                 service.getActivePitStop("29")
         );
+
+        LivePitStop completed =
+                service.getLastCompletedPitStop("29");
+
+        assertNotNull(completed);
+
+        assertTrue(completed.isCompleted());
+
+        assertFalse(completed.isRecovered());
+
+        assertEquals(
+                125000L,
+                completed.pitLapTimeMillis()
+        );
+
+        assertTrue(
+                service.getPitState()
+                        .activePitStops().isEmpty()
+        );
+
+        assertEquals(
+                1,
+                service.getPitState().completedPitStops()
+        );
     }
+
+    // ==================================================
+    // HISTORY AND QUEUE VALIDATION
+    // ==================================================
 
     @Test
     void shouldNotDuplicateCompletedPitStop() {
@@ -458,17 +487,11 @@ class LivePitCompletionTest {
 
         List<Integer> karts =
                 service.getPitState()
-
                         .pitLanes()
-
                         .get(0)
-
                         .karts()
-
                         .stream()
-
                         .map(LivePitKartDto::kartNumber)
-
                         .toList();
 
         assertEquals(
@@ -492,21 +515,13 @@ class LivePitCompletionTest {
 
         LivePitStop second =
                 service.performPitStop(
-
                         new LivePitStopRequest(
-
                                 1L,
-
                                 "race-1",
-
                                 "Endurance Race",
-
                                 "29",
-
                                 1,
-
                                 21,
-
                                 21
                         )
                 );
@@ -521,6 +536,10 @@ class LivePitCompletionTest {
                 service.getPitStopHistory().size()
         );
     }
+
+    // ==================================================
+    // SAFETY CHECKS
+    // ==================================================
 
     @Test
     void shouldRejectSnapshotBeforePitEntry() {

@@ -24,9 +24,45 @@ public record LivePitTimerDto(
 
         boolean estimated,
 
-        Status status
+        Status status,
+
+        Long internalElapsedMillis,
+
+        boolean internalEstimated
 
 ) {
+
+    public LivePitTimerDto(
+            boolean visible,
+            boolean dataAvailable,
+            Long pitStopId,
+            String participantId,
+            String teamName,
+            Integer kartNumber,
+            Long elapsedMillis,
+            Long minimumMillis,
+            Long remainingMillis,
+            boolean completed,
+            boolean estimated,
+            Status status) {
+
+        this(
+                visible,
+                dataAvailable,
+                pitStopId,
+                participantId,
+                teamName,
+                kartNumber,
+                elapsedMillis,
+                minimumMillis,
+                remainingMillis,
+                completed,
+                estimated,
+                status,
+                null,
+                false
+        );
+    }
 
     public enum Status {
 

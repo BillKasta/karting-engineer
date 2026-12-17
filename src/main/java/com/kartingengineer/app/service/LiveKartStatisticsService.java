@@ -28,7 +28,6 @@ public class LiveKartStatisticsService {
             LivePitService pitService) {
 
         this.lapHistoryService = lapHistoryService;
-
         this.pitService = pitService;
     }
 
@@ -42,11 +41,8 @@ public class LiveKartStatisticsService {
                 lapHistoryService.getAllLaps();
 
         return calculateKartHistory(
-
                 kartNumber,
-
                 pitStops,
-
                 laps
         );
     }
@@ -85,20 +81,19 @@ public class LiveKartStatisticsService {
         List<LivePitLaneDto> updatedLanes =
                 new ArrayList<>();
 
-        for (LivePitLaneDto lane : state.pitLanes()) {
+        for (LivePitLaneDto lane :
+                state.pitLanes()) {
 
             List<LivePitKartDto> updatedKarts =
                     new ArrayList<>();
 
-            for (LivePitKartDto kart : lane.karts()) {
+            for (LivePitKartDto kart :
+                    lane.karts()) {
 
                 List<LiveKartStint> history =
                         calculateKartHistory(
-
                                 kart.kartNumber(),
-
                                 pitStops,
-
                                 laps
                         );
 
@@ -122,15 +117,10 @@ public class LiveKartStatisticsService {
                 )) {
 
                     updatedKarts.add(
-
                             new LivePitKartDto(
-
                                     kart.kartNumber(),
-
                                     null,
-
                                     null,
-
                                     0
                             )
                     );
@@ -138,15 +128,10 @@ public class LiveKartStatisticsService {
                 } else {
 
                     updatedKarts.add(
-
                             new LivePitKartDto(
-
                                     kart.kartNumber(),
-
                                     lastStint.bestLapMillis(),
-
                                     lastStint.averageLapMillis(),
-
                                     lastStint.recordedLaps()
                             )
                     );
@@ -154,40 +139,31 @@ public class LiveKartStatisticsService {
             }
 
             updatedLanes.add(
-
                     new LivePitLaneDto(
-
                             lane.laneNumber(),
-
                             updatedKarts
                     )
             );
         }
 
         return new LivePitStateDto(
-
                 state.configured(),
-
                 state.dataAvailable(),
-
                 state.connectionGeneration(),
-
                 state.sessionId(),
-
                 updatedLanes,
-
                 state.activePitStops(),
-
                 state.completedPitStops()
         );
     }
 
+    // ==================================================
+    // KART HISTORY
+    // ==================================================
+
     private List<LiveKartStint> calculateKartHistory(
-
             int kartNumber,
-
             List<LivePitStop> pitStops,
-
             List<LiveLap> laps) {
 
         return pitStops.stream()
@@ -214,12 +190,13 @@ public class LiveKartStatisticsService {
                 .toList();
     }
 
+    // ==================================================
+    // STINT STATISTICS
+    // ==================================================
+
     private LiveKartStint calculateStint(
-
             LivePitStop currentStop,
-
             List<LivePitStop> pitStops,
-
             List<LiveLap> laps) {
 
         LivePitStop previousStop = pitStops.stream()
@@ -264,7 +241,6 @@ public class LiveKartStatisticsService {
 
             /*
              * The beginning of this stint is ambiguous.
-             * Do not calculate potentially misleading statistics.
              */
 
             validLaps = List.of();
@@ -275,11 +251,8 @@ public class LiveKartStatisticsService {
 
                     .filter(lap ->
                             belongsToStint(
-
                                     lap,
-
                                     currentStop,
-
                                     previousStop
                             )
                     )
@@ -346,39 +319,28 @@ public class LiveKartStatisticsService {
                 ).lapNumber();
 
         return new LiveKartStint(
-
                 currentStop.connectionGeneration(),
-
                 currentStop.sessionId(),
-
                 currentStop.pitStopId(),
-
                 currentStop.participantId(),
-
                 currentStop.teamName(),
-
                 currentStop.incomingKartNumber(),
-
                 validLaps.size(),
-
                 bestLapMillis,
-
                 averageLapMillis,
-
                 firstRecordedLap,
-
                 lastRecordedLap,
-
                 currentStop.entryTimestamp()
         );
     }
 
+    // ==================================================
+    // LAP VALIDATION
+    // ==================================================
+
     private boolean belongsToStint(
-
             LiveLap lap,
-
             LivePitStop currentStop,
-
             LivePitStop previousStop) {
 
         if (lap.connectionGeneration()
@@ -389,26 +351,38 @@ public class LiveKartStatisticsService {
 
         if (!Objects.equals(
                 lap.sessionId(),
-                currentStop.sessionId()
-        )) {
+                currentStop.sessionId())) {
 
             return false;
         }
 
         if (!lap.participantId().equals(
-                currentStop.participantId()
-        )) {
+                currentStop.participantId())) {
 
             return false;
         }
 
-        if (!Objects.equals(
+        /*
+         * Before the first manual pit stop,
+         * only the provider's kart number is known.
+         */
+
+        if (previousStop == null
+
+                && !Objects.equals(
                 lap.kartNumber(),
                 currentStop.incomingKartNumber()
         )) {
 
             return false;
         }
+
+        /*
+         * After a manual kart change, our pit history
+         * determines the kart used during the stint.
+         *
+         * The provider's kart number may remain unchanged.
+         */
 
         if (currentStop.lapNumberAtEntry() == null
 
@@ -419,8 +393,7 @@ public class LiveKartStatisticsService {
         }
 
         if (lap.receivedAt().isAfter(
-                currentStop.entryTimestamp()
-        )) {
+                currentStop.entryTimestamp())) {
 
             return false;
         }
@@ -436,13 +409,6 @@ public class LiveKartStatisticsService {
                 return false;
             }
 
-            /*
-             * After a recovered pit stop, the actual
-             * pit exit timestamp is unknown.
-             *
-             * Only use laps received after recovery.
-             */
-
             if (previousStop.isRecovered()
 
                     && !lap.receivedAt().isAfter(
@@ -451,12 +417,6 @@ public class LiveKartStatisticsService {
 
                 return false;
             }
-
-            /*
-             * If an actual lap timestamp is available,
-             * reject laps completed before or during
-             * the recovery observation.
-             */
 
             if (previousStop.isRecovered()
 
@@ -474,9 +434,7 @@ public class LiveKartStatisticsService {
     }
 
     private boolean isPitLap(
-
             LiveLap lap,
-
             List<LivePitStop> pitStops) {
 
         return pitStops.stream()
@@ -503,26 +461,20 @@ public class LiveKartStatisticsService {
                 )
 
                 .anyMatch(stop ->
-
                         (long) stop.lapNumberAtEntry() + 1L
-
                                 == lap.lapNumber()
                 );
     }
 
     private boolean sameContext(
-
             LivePitStop first,
-
             LivePitStop second) {
 
         return first.connectionGeneration()
                 == second.connectionGeneration()
 
                 && Objects.equals(
-
                 first.sessionId(),
-
                 second.sessionId()
         );
     }

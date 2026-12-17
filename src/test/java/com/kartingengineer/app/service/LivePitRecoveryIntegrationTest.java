@@ -53,19 +53,13 @@ class LivePitRecoveryIntegrationTest {
                 mock(LiveConnectionService.class);
 
         participantService =
-                new LiveParticipantService(
-                        connectionService
-                );
+                new LiveParticipantService(connectionService);
 
         configurationService =
-                new LiveRaceConfigurationService(
-                        participantService
-                );
+                new LiveRaceConfigurationService(participantService);
 
         myTeamService =
-                new LiveMyTeamService(
-                        participantService
-                );
+                new LiveMyTeamService(participantService);
 
         pitService =
                 new LivePitService(
@@ -111,9 +105,7 @@ class LivePitRecoveryIntegrationTest {
                         30,
                         120,
                         3,
-                        List.of(
-                                List.of(20, 21, 22)
-                        )
+                        List.of(List.of(20, 21, 22))
                 );
 
         configurationService.configure(
@@ -175,6 +167,18 @@ class LivePitRecoveryIntegrationTest {
                         null
                 );
 
+        publishParticipants(
+                connectionStatus,
+                receivedAt,
+                List.of(participant)
+        );
+    }
+
+    private void publishParticipants(
+            ConnectionStatus connectionStatus,
+            Instant receivedAt,
+            List<LiveTimingEntry> entries) {
+
         LiveRaceSnapshot snapshot =
                 new LiveRaceSnapshot(
                         TimingProviderType.PIXELCOM,
@@ -187,7 +191,7 @@ class LivePitRecoveryIntegrationTest {
                         6000000L,
                         null,
                         receivedAt,
-                        List.of(participant)
+                        entries
                 );
 
         ProviderConnectionInfo info =
@@ -202,13 +206,36 @@ class LivePitRecoveryIntegrationTest {
 
         when(connectionService.getConnectionState())
                 .thenReturn(
-                        new LiveConnectionService
-                                .LiveConnectionState(
+                        new LiveConnectionService.LiveConnectionState(
                                 GENERATION,
                                 info,
                                 snapshot
                         )
                 );
+    }
+
+    private LiveTimingEntry createParticipant(
+            String id,
+            int position,
+            int kart,
+            int laps,
+            Long lapTime,
+            Boolean inPit) {
+
+        return new LiveTimingEntry(
+                id,
+                "Team " + id,
+                null,
+                position,
+                kart,
+                laps,
+                lapTime,
+                52000L,
+                LiveTimingGap.unknown(),
+                LiveTimingGap.unknown(),
+                inPit,
+                null
+        );
     }
 
     private Instant timestampAfter(Instant previous) {
@@ -255,17 +282,13 @@ class LivePitRecoveryIntegrationTest {
                 18,
                 53000L,
                 false,
-                timestampAfter(
-                        declaredStop.entryTimestamp()
-                )
+                timestampAfter(declaredStop.entryTimestamp())
         );
 
         pitService.updatePitStops();
 
         LivePitStop recovered =
-                pitService.getLastCompletedPitStop(
-                        PARTICIPANT_ID
-                );
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
 
         assertNotNull(recovered);
 
@@ -310,7 +333,6 @@ class LivePitRecoveryIntegrationTest {
         LivePitStop recovered = recoverPitStop();
 
         assertTrue(recovered.isCompleted());
-
         assertTrue(recovered.isRecovered());
 
         assertNull(recovered.pitLapTimeMillis());
@@ -321,9 +343,7 @@ class LivePitRecoveryIntegrationTest {
         );
 
         assertNull(
-                pitService.getActivePitStop(
-                        PARTICIPANT_ID
-                )
+                pitService.getActivePitStop(PARTICIPANT_ID)
         );
 
         assertEquals(
@@ -360,8 +380,7 @@ class LivePitRecoveryIntegrationTest {
 
         assertEquals(
                 1,
-                pitService.getPitState()
-                        .completedPitStops()
+                pitService.getPitState().completedPitStops()
         );
     }
 
@@ -378,33 +397,13 @@ class LivePitRecoveryIntegrationTest {
                 counterService.getPitStopCounter();
 
         assertTrue(counter.visible());
-
         assertTrue(counter.dataAvailable());
 
-        assertEquals(
-                1,
-                counter.completedPitStops()
-        );
-
-        assertEquals(
-                1,
-                counter.unverifiedPitStops()
-        );
-
-        assertEquals(
-                0,
-                counter.validPitStops()
-        );
-
-        assertEquals(
-                0,
-                counter.invalidPitStops()
-        );
-
-        assertEquals(
-                0,
-                counter.activePitStops()
-        );
+        assertEquals(1, counter.completedPitStops());
+        assertEquals(1, counter.unverifiedPitStops());
+        assertEquals(0, counter.validPitStops());
+        assertEquals(0, counter.invalidPitStops());
+        assertEquals(0, counter.activePitStops());
     }
 
     @Test
@@ -415,19 +414,10 @@ class LivePitRecoveryIntegrationTest {
         LivePitStopCounterDto counter =
                 counterService.getPitStopCounter();
 
-        assertEquals(
-                3,
-                counter.requiredPitStops()
-        );
+        assertEquals(3, counter.requiredPitStops());
+        assertEquals(3, counter.remainingPitStops());
 
-        assertEquals(
-                3,
-                counter.remainingPitStops()
-        );
-
-        assertFalse(
-                counter.requirementCompleted()
-        );
+        assertFalse(counter.requirementCompleted());
     }
 
     // ==================================================
@@ -443,13 +433,11 @@ class LivePitRecoveryIntegrationTest {
                 pitTimerService.getPitTimer();
 
         assertTrue(timer.visible());
-
         assertTrue(timer.completed());
 
         assertFalse(timer.dataAvailable());
 
         assertNull(timer.elapsedMillis());
-
         assertNull(timer.remainingMillis());
 
         assertEquals(
@@ -471,18 +459,12 @@ class LivePitRecoveryIntegrationTest {
                 stintService.getMyTeamStint();
 
         assertTrue(stint.visible());
-
         assertTrue(stint.dataAvailable());
 
-        assertEquals(
-                2,
-                stint.stintNumber()
-        );
+        assertEquals(2, stint.stintNumber());
 
         assertNull(stint.elapsedMillis());
-
         assertNull(stint.minimumReached());
-
         assertNull(stint.maximumReached());
 
         assertEquals(
@@ -508,19 +490,13 @@ class LivePitRecoveryIntegrationTest {
                 );
 
         assertTrue(stint.visible());
-
         assertTrue(stint.dataAvailable());
 
         assertNotNull(stint.elapsedMillis());
 
-        assertTrue(
-                stint.elapsedMillis() >= 300000L
-        );
+        assertTrue(stint.elapsedMillis() >= 300000L);
 
-        assertEquals(
-                2,
-                stint.stintNumber()
-        );
+        assertEquals(2, stint.stintNumber());
 
         assertEquals(
                 LiveStintStatusDto.Status.BELOW_MINIMUM,
@@ -545,7 +521,6 @@ class LivePitRecoveryIntegrationTest {
                 );
 
         pitService.updatePitStops();
-
         pitService.updatePitStops();
 
         LiveStintStatusDto second =
@@ -559,8 +534,7 @@ class LivePitRecoveryIntegrationTest {
         assertNotNull(second.elapsedMillis());
 
         assertTrue(
-                second.elapsedMillis()
-                        >= first.elapsedMillis()
+                second.elapsedMillis() >= first.elapsedMillis()
         );
     }
 
@@ -576,15 +550,8 @@ class LivePitRecoveryIntegrationTest {
         LivePitStop second =
                 declareSecondPitStop();
 
-        assertEquals(
-                20,
-                second.incomingKartNumber()
-        );
-
-        assertEquals(
-                21,
-                second.outgoingKartNumber()
-        );
+        assertEquals(20, second.incomingKartNumber());
+        assertEquals(21, second.outgoingKartNumber());
 
         assertFalse(second.isCompleted());
 
@@ -613,9 +580,7 @@ class LivePitRecoveryIntegrationTest {
                 19,
                 125000L,
                 false,
-                timestampAfter(
-                        second.entryTimestamp()
-                )
+                timestampAfter(second.entryTimestamp())
         );
 
         pitService.updatePitStops();
@@ -623,30 +588,11 @@ class LivePitRecoveryIntegrationTest {
         LivePitStopCounterDto counter =
                 counterService.getPitStopCounter();
 
-        assertEquals(
-                2,
-                counter.completedPitStops()
-        );
-
-        assertEquals(
-                1,
-                counter.unverifiedPitStops()
-        );
-
-        assertEquals(
-                1,
-                counter.validPitStops()
-        );
-
-        assertEquals(
-                0,
-                counter.invalidPitStops()
-        );
-
-        assertEquals(
-                2,
-                counter.remainingPitStops()
-        );
+        assertEquals(2, counter.completedPitStops());
+        assertEquals(1, counter.unverifiedPitStops());
+        assertEquals(1, counter.validPitStops());
+        assertEquals(0, counter.invalidPitStops());
+        assertEquals(2, counter.remainingPitStops());
     }
 
     @Test
@@ -663,9 +609,7 @@ class LivePitRecoveryIntegrationTest {
                 19,
                 125000L,
                 false,
-                timestampAfter(
-                        second.entryTimestamp()
-                )
+                timestampAfter(second.entryTimestamp())
         );
 
         pitService.updatePitStops();
@@ -673,10 +617,7 @@ class LivePitRecoveryIntegrationTest {
         LiveStintStatusDto stint =
                 stintService.getMyTeamStint();
 
-        assertEquals(
-                3,
-                stint.stintNumber()
-        );
+        assertEquals(3, stint.stintNumber());
 
         assertNotNull(stint.elapsedMillis());
 
@@ -699,33 +640,27 @@ class LivePitRecoveryIntegrationTest {
                 18,
                 53000L,
                 false,
-                timestampAfter(
-                        declaredStop.entryTimestamp()
-                )
+                timestampAfter(declaredStop.entryTimestamp())
         );
 
         pitService.updatePitStops();
 
         assertNotNull(
-                pitService.getActivePitStop(
-                        PARTICIPANT_ID
-                )
+                pitService.getActivePitStop(PARTICIPANT_ID)
         );
 
         assertEquals(
                 0,
-                pitService.getPitState()
-                        .completedPitStops()
+                pitService.getPitState().completedPitStops()
         );
 
         assertFalse(
-                pitService.getPitState()
-                        .dataAvailable()
+                pitService.getPitState().dataAvailable()
         );
     }
 
     @Test
-    void shouldNotRecoverWithWrongOutgoingKart() {
+    void shouldRecoverRegardlessOfProviderKartNumber() {
 
         loseConnection();
 
@@ -735,28 +670,36 @@ class LivePitRecoveryIntegrationTest {
                 18,
                 53000L,
                 false,
-                timestampAfter(
-                        declaredStop.entryTimestamp()
-                )
+                timestampAfter(declaredStop.entryTimestamp())
         );
 
         pitService.updatePitStops();
 
-        assertNotNull(
-                pitService.getActivePitStop(
-                        PARTICIPANT_ID
-                )
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+        assertTrue(completed.isRecovered());
+
+        assertNull(completed.pitLapTimeMillis());
+
+        assertEquals(
+                1,
+                pitService.getPitState().completedPitStops()
         );
 
         assertEquals(
-                0,
-                pitService.getPitState()
-                        .completedPitStops()
+                List.of(21, 22, 10),
+                getPitKartNumbers()
         );
     }
 
     @Test
-    void shouldNotRecoverWhileParticipantIsStillInPit() {
+    void shouldRecoverRegardlessOfProviderPitFlag() {
 
         loseConnection();
 
@@ -766,28 +709,31 @@ class LivePitRecoveryIntegrationTest {
                 18,
                 53000L,
                 true,
-                timestampAfter(
-                        declaredStop.entryTimestamp()
-                )
+                timestampAfter(declaredStop.entryTimestamp())
         );
 
         pitService.updatePitStops();
 
-        assertNotNull(
-                pitService.getActivePitStop(
-                        PARTICIPANT_ID
-                )
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
         );
 
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+        assertTrue(completed.isRecovered());
+
+        assertNull(completed.pitLapTimeMillis());
+
         assertEquals(
-                0,
-                pitService.getPitState()
-                        .completedPitStops()
+                1,
+                pitService.getPitState().completedPitStops()
         );
     }
 
     @Test
-    void shouldNotRecoverUsingExpiredRaceData() {
+    void shouldNotRecoverUsingSnapshotOlderThanPitEntry() {
 
         publishSnapshot(
                 ConnectionStatus.CONNECTED,
@@ -795,20 +741,711 @@ class LivePitRecoveryIntegrationTest {
                 18,
                 53000L,
                 false,
-                Instant.now().minusSeconds(95)
+                declaredStop.entryTimestamp().minusSeconds(95)
         );
 
         pitService.updatePitStops();
 
         assertNotNull(
-                pitService.getActivePitStop(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        assertTrue(
+                pitService.getPitState().dataAvailable()
+        );
+
+        assertEquals(
+                0,
+                pitService.getPitState().completedPitStops()
+        );
+
+        assertNull(
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID)
+        );
+
+        assertEquals(
+                List.of(21, 22, 10),
+                getPitKartNumbers()
+        );
+    }
+
+    // ==================================================
+    // MANUAL PIT COMPLETION
+    // ==================================================
+
+    @Test
+    void shouldCompletePitWithUnchangedProviderKart() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+
+        assertTrue(completed.isCompleted());
+
+        assertFalse(completed.isRecovered());
+
+        assertEquals(125000L, completed.pitLapTimeMillis());
+
+        assertEquals(20, completed.outgoingKartNumber());
+    }
+
+    @Test
+    void shouldStopPitTimerWithUnchangedProviderKart() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        LivePitTimerDto timer =
+                pitTimerService.getPitTimer();
+
+        assertTrue(timer.visible());
+        assertTrue(timer.completed());
+
+        assertFalse(timer.estimated());
+
+        assertEquals(125000L, timer.elapsedMillis());
+
+        assertEquals(
+                LivePitTimerDto.Status.COMPLETED_VALID,
+                timer.status()
+        );
+    }
+
+    @Test
+    void shouldCompleteTwoPitStopsWithUnchangedProviderKart() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                25,
+                53000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        LivePitStop second =
+                pitService.performPitStop(
+                        new LivePitStopRequest(
+                                GENERATION,
+                                SESSION_ID,
+                                SESSION_NAME,
+                                PARTICIPANT_ID,
+                                1,
+                                10,
+                                25
+                        )
+                );
+
+        assertEquals(20, second.incomingKartNumber());
+        assertEquals(21, second.outgoingKartNumber());
+
+        assertEquals(
+                List.of(22, 10, 20),
+                getPitKartNumbers()
+        );
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                26,
+                130000L,
+                false,
+                timestampAfter(second.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        assertEquals(
+                2,
+                pitService.getPitState().completedPitStops()
+        );
+
+        assertEquals(
+                130000L,
+                pitService.getLastCompletedPitStop(
                         PARTICIPANT_ID
-                )
+                ).pitLapTimeMillis()
+        );
+
+        LivePitStopCounterDto counter =
+                counterService.getPitStopCounter();
+
+        assertEquals(2, counter.validPitStops());
+    }
+
+    @Test
+    void shouldCompletePitDespiteProviderPitFlag() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                125000L,
+                true,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        assertEquals(
+                1,
+                pitService.getPitState().completedPitStops()
+        );
+
+        assertTrue(
+                pitTimerService.getPitTimer().completed()
+        );
+    }
+
+    @Test
+    void shouldCompleteAsUnverifiedWhenLapTimeIsMissing() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                null,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+
+        assertTrue(completed.isRecovered());
+
+        assertNull(completed.pitLapTimeMillis());
+
+        LivePitTimerDto timer =
+                pitTimerService.getPitTimer();
+
+        assertTrue(timer.completed());
+
+        assertNull(timer.elapsedMillis());
+
+        LivePitStopCounterDto counter =
+                counterService.getPitStopCounter();
+
+        assertEquals(1, counter.unverifiedPitStops());
+
+        assertEquals(0, counter.validPitStops());
+    }
+
+    @Test
+    void shouldNotCompletePitWithoutNewLap() {
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                15,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        pitService.updatePitStops();
+
+        assertNotNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
         );
 
         assertFalse(
-                pitService.getPitState()
-                        .dataAvailable()
+                pitTimerService.getPitTimer().completed()
+        );
+    }
+
+    // ==================================================
+    // MULTIPLE TEAMS
+    // ==================================================
+
+    @Test
+    void shouldCompletePitStopsIndependentlyForDifferentTeams() {
+
+        publishParticipants(
+                ConnectionStatus.CONNECTED,
+                timestampAfter(declaredStop.entryTimestamp()),
+                List.of(
+                        createParticipant(
+                                PARTICIPANT_ID,
+                                1,
+                                10,
+                                15,
+                                53000L,
+                                false
+                        ),
+                        createParticipant(
+                                "team-2",
+                                2,
+                                11,
+                                15,
+                                54000L,
+                                false
+                        )
+                )
+        );
+
+        LivePitStop secondTeamStop =
+                pitService.performPitStop(
+                        new LivePitStopRequest(
+                                GENERATION,
+                                SESSION_ID,
+                                SESSION_NAME,
+                                "team-2",
+                                1,
+                                11,
+                                15
+                        )
+                );
+
+        assertEquals(
+                2,
+                pitService.getPitState().activePitStops().size()
+        );
+
+        publishParticipants(
+                ConnectionStatus.CONNECTED,
+                timestampAfter(secondTeamStop.entryTimestamp()),
+                List.of(
+                        createParticipant(
+                                PARTICIPANT_ID,
+                                1,
+                                10,
+                                15,
+                                53000L,
+                                false
+                        ),
+                        createParticipant(
+                                "team-2",
+                                2,
+                                11,
+                                16,
+                                123000L,
+                                false
+                        )
+                )
+        );
+
+        pitService.updatePitStops();
+
+        assertNotNull(
+                pitService.getActivePitStop(PARTICIPANT_ID)
+        );
+
+        assertNull(
+                pitService.getActivePitStop("team-2")
+        );
+
+        assertFalse(
+                pitTimerService.getPitTimer().completed()
+        );
+
+        publishParticipants(
+                ConnectionStatus.CONNECTED,
+                timestampAfter(secondTeamStop.entryTimestamp()),
+                List.of(
+                        createParticipant(
+                                PARTICIPANT_ID,
+                                1,
+                                10,
+                                16,
+                                125000L,
+                                false
+                        ),
+                        createParticipant(
+                                "team-2",
+                                2,
+                                11,
+                                16,
+                                123000L,
+                                false
+                        )
+                )
+        );
+
+        pitService.updatePitStops();
+
+        assertTrue(
+                pitService.getPitState().activePitStops().isEmpty()
+        );
+
+        assertEquals(
+                2,
+                pitService.getPitState().completedPitStops()
+        );
+
+        assertTrue(
+                pitTimerService.getPitTimer().completed()
+        );
+
+        assertEquals(
+                List.of(22, 10, 11),
+                getPitKartNumbers()
+        );
+    }
+
+    // ==================================================
+    // PIT RECOVERY REGRESSION
+    // ==================================================
+
+    @Test
+    void shouldRejectDuplicateSnapshotAndCompletePitWithValidSnapshot() {
+
+        loseConnection();
+
+        LiveTimingEntry nextLap = createParticipant(
+                PARTICIPANT_ID,
+                1,
+                10,
+                16,
+                125000L,
+                false
+        );
+
+        LiveTimingEntry previousLap = createParticipant(
+                PARTICIPANT_ID,
+                2,
+                10,
+                15,
+                53000L,
+                false
+        );
+
+        for (List<LiveTimingEntry> entries : List.of(
+                List.of(nextLap, previousLap),
+                List.of(previousLap, nextLap))) {
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> publishParticipants(
+                            ConnectionStatus.CONNECTED,
+                            timestampAfter(declaredStop.entryTimestamp()),
+                            entries
+                    )
+            );
+
+            assertPitStillActiveAndQueueUnchanged();
+        }
+
+        publishParticipants(
+                ConnectionStatus.CONNECTED,
+                timestampAfter(declaredStop.entryTimestamp()),
+                List.of(nextLap)
+        );
+
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+
+        assertFalse(completed.isRecovered());
+
+        assertEquals(
+                declaredStop.pitStopId(),
+                completed.pitStopId()
+        );
+
+        assertEquals(125000L, completed.pitLapTimeMillis());
+
+        assertEquals(
+                1,
+                pitService.getPitStopHistory().size()
+        );
+
+        assertEquals(
+                List.of(21, 22, 10),
+                getPitKartNumbers()
+        );
+    }
+
+    @Test
+    void shouldRejectDuplicateSnapshotAndRecoverPitWithValidSnapshot() {
+
+        loseConnection();
+
+        LiveTimingEntry laterLap = createParticipant(
+                PARTICIPANT_ID,
+                1,
+                10,
+                18,
+                53000L,
+                false
+        );
+
+        LiveTimingEntry previousLap = createParticipant(
+                PARTICIPANT_ID,
+                2,
+                10,
+                15,
+                53000L,
+                false
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> publishParticipants(
+                        ConnectionStatus.CONNECTED,
+                        timestampAfter(declaredStop.entryTimestamp()),
+                        List.of(laterLap, previousLap)
+                )
+        );
+
+        assertPitStillActiveAndQueueUnchanged();
+
+        publishParticipants(
+                ConnectionStatus.CONNECTED,
+                timestampAfter(declaredStop.entryTimestamp()),
+                List.of(laterLap)
+        );
+
+        LivePitStop recovered =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(recovered);
+
+        assertTrue(recovered.isRecovered());
+
+        assertNull(recovered.pitLapTimeMillis());
+
+        assertNull(recovered.internalElapsedMillis());
+
+        assertEquals(
+                1,
+                counterService.getPitStopCounter()
+                        .unverifiedPitStops()
+        );
+
+        assertEquals(
+                3,
+                counterService.getPitStopCounter()
+                        .remainingPitStops()
+        );
+
+        assertEquals(
+                List.of(21, 22, 10),
+                getPitKartNumbers()
+        );
+    }
+
+    @Test
+    void shouldCompleteExactlyOneNewLapOnlyAfterReconnection() {
+
+        loseConnection();
+
+        publishSnapshot(
+                ConnectionStatus.RECONNECTING,
+                10,
+                16,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        assertPitStillActiveAndQueueUnchanged();
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                10,
+                16,
+                125000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        LivePitStop completed =
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID);
+
+        assertNotNull(completed);
+
+        assertFalse(completed.isRecovered());
+
+        assertEquals(
+                declaredStop.pitStopId(),
+                completed.pitStopId()
+        );
+
+        assertEquals(125000L, completed.pitLapTimeMillis());
+
+        LivePitStopCounterDto counter =
+                counterService.getPitStopCounter();
+
+        assertEquals(1, counter.validPitStops());
+
+        assertEquals(0, counter.unverifiedPitStops());
+
+        assertEquals(2, counter.remainingPitStops());
+
+        LivePitTimerDto timer =
+                pitTimerService.getPitTimer();
+
+        assertTrue(timer.visible());
+
+        assertTrue(timer.completed());
+
+        assertEquals(
+                LivePitTimerDto.Status.COMPLETED_VALID,
+                timer.status()
+        );
+
+        assertEquals(
+                1,
+                pitService.getPitStopHistory().size()
+        );
+
+        assertEquals(
+                List.of(21, 22, 10),
+                getPitKartNumbers()
+        );
+    }
+
+    @Test
+    void shouldKeepPitActiveAfterReconnectionWithoutLapProgress() {
+
+        loseConnection();
+
+        publishSnapshot(
+                ConnectionStatus.CONNECTED,
+                20,
+                15,
+                53000L,
+                false,
+                timestampAfter(declaredStop.entryTimestamp())
+        );
+
+        assertPitStillActiveAndQueueUnchanged();
+
+        assertFalse(
+                pitTimerService.getPitTimer().completed()
+        );
+
+        assertEquals(
+                1,
+                counterService.getPitStopCounter()
+                        .activePitStops()
+        );
+
+        assertEquals(
+                3,
+                counterService.getPitStopCounter()
+                        .remainingPitStops()
+        );
+    }
+
+    @Test
+    void shouldRejectLapRecordedBeforePitDeclaration() {
+
+        for (int laps : List.of(16, 18)) {
+
+            LiveTimingEntry oldLap = new LiveTimingEntry(
+                    PARTICIPANT_ID,
+                    "Team Fire",
+                    null,
+                    1,
+                    10,
+                    laps,
+                    125000L,
+                    52000L,
+                    LiveTimingGap.unknown(),
+                    LiveTimingGap.unknown(),
+                    false,
+                    declaredStop.entryTimestamp().minusSeconds(1)
+            );
+
+            publishParticipants(
+                    ConnectionStatus.CONNECTED,
+                    timestampAfter(declaredStop.entryTimestamp()),
+                    List.of(oldLap)
+            );
+
+            assertPitStillActiveAndQueueUnchanged();
+        }
+    }
+
+    private void assertPitStillActiveAndQueueUnchanged() {
+
+        pitService.updatePitStops();
+
+        LivePitStop active =
+                pitService.getActivePitStop(PARTICIPANT_ID);
+
+        assertNotNull(active);
+
+        assertEquals(
+                declaredStop.pitStopId(),
+                active.pitStopId()
+        );
+
+        assertNull(
+                pitService.getLastCompletedPitStop(PARTICIPANT_ID)
+        );
+
+        assertEquals(
+                1,
+                pitService.getPitStopHistory().size()
+        );
+
+        assertEquals(
+                0,
+                pitService.getPitState().completedPitStops()
+        );
+
+        assertEquals(
+                List.of(21, 22, 10),
+                getPitKartNumbers()
         );
     }
 }

@@ -34,6 +34,9 @@ public class LivePitService {
     private final Map<String, LivePitStop> activePitStops =
             new LinkedHashMap<>();
 
+    private final Map<String, Integer> manualKartAssignments =
+            new HashMap<>();
+
     private LiveRaceConfiguration initializedConfiguration;
 
     private long initializedGeneration = -1;
@@ -45,7 +48,6 @@ public class LivePitService {
             LiveConnectionService liveConnectionService) {
 
         this.configurationService = configurationService;
-
         this.liveConnectionService = liveConnectionService;
     }
 
@@ -58,7 +60,6 @@ public class LivePitService {
         ensureInitialized(configuration);
 
         if (activePitStops.isEmpty()) {
-
             return;
         }
 
@@ -66,7 +67,6 @@ public class LivePitService {
                 liveConnectionService.getConnectionState();
 
         if (!hasUsableData(state, configuration)) {
-
             return;
         }
 
@@ -90,15 +90,25 @@ public class LivePitService {
 
             LivePitStop stop = active.getValue();
 
-            LiveTimingEntry participant =
+            List<LiveTimingEntry> matchingParticipants =
                     snapshot.entries()
                             .stream()
                             .filter(entry ->
-                                    entry.participantId()
-                                            .equals(stop.participantId())
+                                    Objects.equals(
+                                            entry.participantId(),
+                                            stop.participantId()
+                                    )
                             )
-                            .findFirst()
-                            .orElse(null);
+                            .toList();
+
+            // A missing or ambiguous participant cannot confirm a pit.
+
+            if (matchingParticipants.size() != 1) {
+                continue;
+            }
+
+            LiveTimingEntry participant =
+                    matchingParticipants.get(0);
 
             LivePitStop completed;
 
@@ -109,24 +119,28 @@ public class LivePitService {
                         participant.lastLapMillis()
                 );
 
-            } else if (snapshot.providerType()
-                    == TimingProviderType.PIXELCOM
+                log.info(
+                        "Live pit completed: id={}, participant={}, pitLapMillis={}",
+                        stop.pitStopId(),
+                        stop.participantId(),
+                        participant.lastLapMillis()
+                );
 
-                    && LivePitRecoveryPolicy.canRecover(
-                    stop,
-                    snapshot
-            )) {
+            } else if (
+                    LivePitRecoveryPolicy.canRecover(
+                            stop,
+                            snapshot
+                    )
+            ) {
 
                 completed = stop.recover(
                         snapshot.receivedAt()
                 );
 
                 log.warn(
-                        "Live pit stop recovered: id={}, participant={}, incomingKart={}, outgoingKart={}, entryLap={}, currentLap={}, pitTime=unknown",
+                        "Live pit recovered: id={}, participant={}, entryLap={}, currentLap={}, pitTime=unknown",
                         stop.pitStopId(),
                         stop.participantId(),
-                        stop.incomingKartNumber(),
-                        stop.outgoingKartNumber(),
                         stop.lapNumberAtEntry(),
                         participant.totalLaps()
                 );
@@ -147,12 +161,13 @@ public class LivePitService {
             LiveTimingEntry participant,
             LiveRaceSnapshot snapshot) {
 
-        if (participant == null) {
-
+        if (participant == null || stop.isCompleted()) {
             return false;
         }
 
-        if (!snapshot.receivedAt()
+        if (snapshot.receivedAt() == null
+                || stop.entryTimestamp() == null
+                || !snapshot.receivedAt()
                 .isAfter(stop.entryTimestamp())) {
 
             return false;
@@ -165,7 +180,14 @@ public class LivePitService {
             return false;
         }
 
+        if (snapshot.sessionStatus() == LiveSessionStatus.WAITING
+                || snapshot.sessionStatus() == LiveSessionStatus.PAUSED) {
+
+            return false;
+        }
+
         if (stop.lapNumberAtEntry() == null
+                || stop.lapNumberAtEntry() < 0
                 || participant.totalLaps() == null) {
 
             return false;
@@ -180,20 +202,8 @@ public class LivePitService {
             return false;
         }
 
-        if (!Objects.equals(
-                participant.kartNumber(),
-                stop.outgoingKartNumber())) {
-
-            return false;
-        }
-
         if (participant.lastLapMillis() == null
                 || participant.lastLapMillis() <= 0) {
-
-            return false;
-        }
-
-        if (Boolean.TRUE.equals(participant.inPit())) {
 
             return false;
         }
@@ -205,17 +215,14 @@ public class LivePitService {
             return false;
         }
 
-        long kartAssignments = snapshot.entries()
-                .stream()
-                .filter(entry ->
-                        Objects.equals(
-                                entry.kartNumber(),
-                                stop.outgoingKartNumber()
-                        )
-                )
-                .count();
+        /*
+         * Pit completion is based on the next recorded lap.
+         *
+         * The provider's kart number and inPit flag
+         * are not required to confirm our manual pit stop.
+         */
 
-        return kartAssignments == 1;
+        return true;
     }
 
     private void replaceHistoryEntry(
@@ -235,6 +242,59 @@ public class LivePitService {
         throw new IllegalStateException(
                 "Pit stop history entry not found"
         );
+    }
+
+    // ==================================================
+    // MANUAL KART ASSIGNMENTS
+    // ==================================================
+
+    private Integer getEffectiveKartNumber(
+            LiveTimingEntry participant) {
+
+        Integer manualKart =
+                manualKartAssignments.get(
+                        participant.participantId()
+                );
+
+        if (manualKart != null) {
+            return manualKart;
+        }
+
+        return participant.kartNumber();
+    }
+
+    private boolean isKartAssignedToOtherParticipant(
+            int kartNumber,
+            String excludedParticipantId,
+            LiveRaceSnapshot snapshot) {
+
+        for (Map.Entry<String, Integer> assignment :
+                manualKartAssignments.entrySet()) {
+
+            if (!assignment.getKey()
+                    .equals(excludedParticipantId)
+
+                    && Objects.equals(
+                    assignment.getValue(),
+                    kartNumber
+            )) {
+
+                return true;
+            }
+        }
+
+        return snapshot.entries()
+                .stream()
+                .filter(entry ->
+                        !entry.participantId()
+                                .equals(excludedParticipantId)
+                )
+                .anyMatch(entry ->
+                        Objects.equals(
+                                getEffectiveKartNumber(entry),
+                                kartNumber
+                        )
+                );
     }
 
     // ==================================================
@@ -284,19 +344,12 @@ public class LivePitService {
                 .count();
 
         return new LivePitStateDto(
-
                 configuration.configured(),
-
                 dataAvailable,
-
                 configuration.connectionGeneration(),
-
                 configuration.sessionId(),
-
                 lanes,
-
                 List.copyOf(activePitStops.values()),
-
                 completedStops
         );
     }
@@ -330,7 +383,7 @@ public class LivePitService {
         if (!hasUsablePitActionData(state, configuration)) {
 
             throw conflict(
-                    "Fresh live timing data is unavailable"
+                    "Reliable live timing data is unavailable"
             );
         }
 
@@ -371,7 +424,27 @@ public class LivePitService {
                                 )
                         );
 
-        Integer incomingKart = participant.kartNumber();
+        /*
+         * The expected kart number still checks that
+         * the frontend is using the current snapshot.
+         */
+
+        if (!Objects.equals(
+                participant.kartNumber(),
+                request.expectedKartNumber())) {
+
+            throw conflict(
+                    "Participant timing data has changed"
+            );
+        }
+
+        /*
+         * The actual pit queue uses our manually
+         * tracked kart assignment after the first stop.
+         */
+
+        Integer incomingKart =
+                getEffectiveKartNumber(participant);
 
         if (incomingKart == null || incomingKart <= 0) {
 
@@ -380,16 +453,8 @@ public class LivePitService {
             );
         }
 
-        if (!Objects.equals(
-                incomingKart,
-                request.expectedKartNumber())) {
-
-            throw conflict(
-                    "Participant kart number has changed"
-            );
-        }
-
-        if (participant.totalLaps() == null) {
+        if (participant.totalLaps() == null
+                || participant.totalLaps() < 0) {
 
             throw conflict(
                     "Participant lap count is unknown"
@@ -405,17 +470,10 @@ public class LivePitService {
             );
         }
 
-        long assignedKartCount = snapshot.entries()
-                .stream()
-                .filter(entry ->
-                        Objects.equals(
-                                entry.kartNumber(),
-                                incomingKart
-                        )
-                )
-                .count();
-
-        if (assignedKartCount != 1) {
+        if (isKartAssignedToOtherParticipant(
+                incomingKart,
+                participantId,
+                snapshot)) {
 
             throw conflict(
                     "Incoming kart assignment is ambiguous"
@@ -424,7 +482,8 @@ public class LivePitService {
 
         int laneNumber = request.laneNumber();
 
-        if (laneNumber < 1 || laneNumber > pitLanes.size()) {
+        if (laneNumber < 1
+                || laneNumber > pitLanes.size()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -432,7 +491,8 @@ public class LivePitService {
             );
         }
 
-        Deque<Integer> lane = pitLanes.get(laneNumber - 1);
+        Deque<Integer> lane =
+                pitLanes.get(laneNumber - 1);
 
         Integer outgoingKart = lane.peekFirst();
 
@@ -450,16 +510,19 @@ public class LivePitService {
             );
         }
 
-        boolean outgoingKartAssigned = snapshot.entries()
-                .stream()
-                .anyMatch(entry ->
-                        Objects.equals(
-                                entry.kartNumber(),
-                                outgoingKart
-                        )
-                );
+        if (Objects.equals(
+                incomingKart,
+                outgoingKart)) {
 
-        if (outgoingKartAssigned) {
+            throw conflict(
+                    "Incoming and outgoing kart cannot be the same"
+            );
+        }
+
+        if (isKartAssignedToOtherParticipant(
+                outgoingKart,
+                participantId,
+                snapshot)) {
 
             throw conflict(
                     "Outgoing kart is still assigned to a participant"
@@ -499,42 +562,58 @@ public class LivePitService {
             );
         }
 
+        Instant observedLapStart =
+                liveConnectionService.getObservedLapStart(
+                        state.connectionGeneration(),
+                        snapshot,
+                        participantId,
+                        participant.totalLaps()
+                );
+
+        Instant declaredAt = Instant.now();
+
         LivePitStop pitStop = new LivePitStop(
-
                 nextPitStopId++,
-
                 state.connectionGeneration(),
-
                 snapshot.sessionId(),
-
                 participantId,
-
                 participant.teamName(),
-
                 laneNumber,
-
                 incomingKart,
-
                 outgoingKart,
-
                 participant.totalLaps(),
-
-                Instant.now(),
-
+                declaredAt,
                 participant.lastLapTimestamp(),
-
                 null,
-
-                null
+                null,
+                null,
+                null,
+                observedLapStart
         );
 
         lane.removeFirst();
 
         lane.addLast(incomingKart);
 
-        activePitStops.put(participantId, pitStop);
+        manualKartAssignments.put(
+                participantId,
+                outgoingKart
+        );
+
+        activePitStops.put(
+                participantId,
+                pitStop
+        );
 
         pitStopHistory.add(pitStop);
+
+        log.info(
+                "Live pit declared: participant={}, incomingKart={}, outgoingKart={}, entryLap={}",
+                participantId,
+                incomingKart,
+                outgoingKart,
+                participant.totalLaps()
+        );
 
         return pitStop;
     }
@@ -568,7 +647,8 @@ public class LivePitService {
             LivePitStop stop = pitStopHistory.get(i);
 
             if (stop.isCompleted()
-                    && stop.participantId().equals(participantId)) {
+                    && stop.participantId()
+                    .equals(participantId)) {
 
                 return stop;
             }
@@ -676,9 +756,9 @@ public class LivePitService {
             return false;
         }
 
-        return LiveDataFreshnessPolicy.isFresh(
-                state.snapshot().providerType(),
-                state.snapshot().receivedAt()
+        return LiveDataAvailabilityPolicy.isAvailable(
+                state.connectionInfo(),
+                state.snapshot()
         );
     }
 
@@ -691,8 +771,9 @@ public class LivePitService {
             return false;
         }
 
-        return LiveDataFreshnessPolicy.isFreshForPitAction(
-                state.snapshot().receivedAt()
+        return LiveDataAvailabilityPolicy.isAvailable(
+                state.connectionInfo(),
+                state.snapshot()
         );
     }
 
@@ -765,6 +846,8 @@ public class LivePitService {
         pitStopHistory.clear();
 
         activePitStops.clear();
+
+        manualKartAssignments.clear();
 
         initializedConfiguration = null;
 

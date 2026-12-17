@@ -26,6 +26,14 @@ public class LiveLapHistoryService {
     private final Map<String, Integer> recordedLapNumbers =
             new HashMap<>();
 
+    private final Map<String, Integer> observedLapNumbers =
+            new HashMap<>();
+
+    private final Map<String, Instant> observedLapStarts =
+            new HashMap<>();
+
+    private String observedSessionName;
+
     private long connectionGeneration = -1;
 
     private TimingProviderType providerType;
@@ -92,14 +100,95 @@ public class LiveLapHistoryService {
         lastReceivedAt =
                 snapshot.receivedAt();
 
+        if (!Objects.equals(
+                observedSessionName,
+                snapshot.sessionName()
+        )) {
+            observedLapNumbers.clear();
+            observedLapStarts.clear();
+        }
+
+        observedSessionName = snapshot.sessionName();
+
         for (LiveTimingEntry entry :
                 snapshot.entries()) {
+
+            trackLapStart(snapshot, entry);
 
             processEntry(
                     snapshot,
                     entry
             );
         }
+    }
+
+    private void trackLapStart(
+            LiveRaceSnapshot snapshot,
+            LiveTimingEntry entry) {
+
+        String participantId = entry.participantId();
+        Integer current = entry.totalLaps();
+
+        if (participantId == null
+                || current == null
+                || current < 0
+                || snapshot.receivedAt() == null) {
+            return;
+        }
+
+        Integer previous = observedLapNumbers.put(
+                participantId,
+                current
+        );
+
+        if (previous == null || current < previous) {
+
+            observedLapStarts.remove(participantId);
+
+            return;
+        }
+
+        if (current > previous) {
+
+            observedLapStarts.put(
+                    participantId,
+                    snapshot.receivedAt()
+            );
+        }
+    }
+
+    public synchronized Instant getObservedLapStart(
+            long generation,
+            LiveRaceSnapshot snapshot,
+            String participantId,
+            Integer lapNumber) {
+
+        if (snapshot == null
+                || participantId == null
+                || lapNumber == null
+                || generation != connectionGeneration
+                || providerType != snapshot.providerType()
+                || !Objects.equals(
+                        sessionId,
+                        snapshot.sessionId()
+                )
+                || !Objects.equals(
+                        observedSessionName,
+                        snapshot.sessionName()
+                )
+                || !Objects.equals(
+                        lastReceivedAt,
+                        snapshot.receivedAt()
+                )
+                || !Objects.equals(
+                        observedLapNumbers.get(participantId),
+                        lapNumber
+                )) {
+
+            return null;
+        }
+
+        return observedLapStarts.get(participantId);
     }
 
     private void processEntry(
@@ -249,6 +338,12 @@ public class LiveLapHistoryService {
         highestLapNumbers.clear();
 
         recordedLapNumbers.clear();
+
+        observedLapNumbers.clear();
+
+        observedLapStarts.clear();
+
+        observedSessionName = null;
 
         connectionGeneration = generation;
 

@@ -461,27 +461,141 @@ class LivePitServiceTest {
     }
 
     @Test
-    void shouldRejectStaleTimingData() {
+    void shouldAllowPitAfter30SecondsWithoutNewRaceData() {
 
         configureConnection(
-
                 1L,
-
                 ConnectionStatus.CONNECTED,
-
                 Instant.now().minusSeconds(30),
+                createEntry("29", 13)
+        );
 
+        LivePitStop stop = service.performPitStop(
+                createRequest("29", 1, 13)
+        );
+
+        assertNotNull(stop);
+
+        assertFalse(stop.isCompleted());
+
+        assertEquals(
+                13,
+                stop.incomingKartNumber()
+        );
+
+        assertEquals(
+                21,
+                stop.outgoingKartNumber()
+        );
+
+        assertEquals(
+                stop,
+                service.getActivePitStop("29")
+        );
+
+        assertEquals(
+                List.of(22, 23, 13),
+                getLaneKarts(1)
+        );
+
+        assertTrue(
+                service.getPitState().dataAvailable()
+        );
+    }
+
+    @Test
+    void shouldAllowPitAfter120SecondsWithoutNewRaceData() {
+
+        configureConnection(
+                1L,
+                ConnectionStatus.CONNECTED,
+                Instant.now().minusSeconds(120),
+                createEntry("29", 13)
+        );
+
+        LivePitStop stop = service.performPitStop(
+                createRequest("29", 1, 13)
+        );
+
+        assertNotNull(stop);
+
+        assertFalse(stop.isCompleted());
+
+        assertEquals(
+                stop,
+                service.getActivePitStop("29")
+        );
+
+        assertEquals(
+                1,
+                service.getPitStopHistory().size()
+        );
+
+        assertEquals(
+                List.of(22, 23, 13),
+                getLaneKarts(1)
+        );
+    }
+
+    @Test
+    void shouldRejectPitWhileConnectionIsStale() {
+
+        configureConnection(
+                1L,
+                ConnectionStatus.STALE,
+                Instant.now().minusSeconds(1),
                 createEntry("29", 13)
         );
 
         assertThrows(
-
                 ResponseStatusException.class,
-
                 () -> service.performPitStop(
-
                         createRequest("29", 1, 13)
                 )
+        );
+
+        assertTrue(
+                service.getPitStopHistory().isEmpty()
+        );
+
+        assertEquals(
+                List.of(21, 22, 23),
+                getLaneKarts(1)
+        );
+
+        assertFalse(
+                service.getPitState().dataAvailable()
+        );
+    }
+
+    @Test
+    void shouldRejectPitWhileProviderIsReconnecting() {
+
+        configureConnection(
+                1L,
+                ConnectionStatus.RECONNECTING,
+                Instant.now().minusSeconds(1),
+                createEntry("29", 13)
+        );
+
+        assertThrows(
+                ResponseStatusException.class,
+                () -> service.performPitStop(
+                        createRequest("29", 1, 13)
+                )
+        );
+
+        assertTrue(
+                service.getPitStopHistory().isEmpty()
+        );
+
+        assertEquals(
+                List.of(21, 22, 23),
+                getLaneKarts(1)
+        );
+
+        assertFalse(
+                service.getPitState().dataAvailable()
         );
     }
 

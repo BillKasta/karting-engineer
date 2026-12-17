@@ -81,7 +81,7 @@ public class LiveStintMonitoringService {
         )) {
 
             throw conflict(
-                    "Fresh live race data is required"
+                    "Reliable live race data is required"
             );
         }
 
@@ -507,9 +507,9 @@ public class LiveStintMonitoringService {
             return false;
         }
 
-        return LiveDataFreshnessPolicy.isFresh(
-                snapshot.providerType(),
-                snapshot.receivedAt()
+        return LiveDataAvailabilityPolicy.isAvailable(
+                state.connectionInfo(),
+                snapshot
         )
 
                 && snapshot.entries()

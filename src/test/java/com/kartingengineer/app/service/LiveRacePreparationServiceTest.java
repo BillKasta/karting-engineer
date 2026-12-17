@@ -276,12 +276,71 @@ class LiveRacePreparationServiceTest {
     }
 
     @Test
-    void shouldRejectStaleDataForActivation() {
+    void shouldActivateConfigurationDuringRaceDataSilence() {
 
         configureParticipants(
                 ConnectionStatus.CONNECTED,
                 true,
-                Instant.now().minusSeconds(91),
+                Instant.now().minusSeconds(120),
+                List.of(createParticipant(21))
+        );
+
+        when(configurationService.configure(any()))
+                .thenReturn(activeConfiguration());
+
+        LiveRacePreparationDto result =
+                service.saveConfiguration(
+                        validConfiguration()
+                );
+
+        assertEquals(
+                LiveRacePreparationDto.Status.ACTIVE,
+                result.status()
+        );
+
+        assertTrue(
+                result.activeConfiguration().configured()
+        );
+
+        assertFalse(draftService.hasDraft());
+
+        verify(configurationService)
+                .configure(any());
+    }
+
+    @Test
+    void shouldNotActivateConfigurationWhileStale() {
+
+        configureParticipants(
+                ConnectionStatus.STALE,
+                true,
+                Instant.now().minusSeconds(1),
+                List.of(createParticipant(21))
+        );
+
+        LiveRacePreparationDto result =
+                service.saveConfiguration(
+                        validConfiguration()
+                );
+
+        assertEquals(
+                LiveRacePreparationDto.Status.WAITING_FOR_RACE,
+                result.status()
+        );
+
+        assertTrue(draftService.hasDraft());
+
+        verify(configurationService, never())
+                .configure(any());
+    }
+
+    @Test
+    void shouldRejectFutureSnapshotForActivation() {
+
+        configureParticipants(
+                ConnectionStatus.CONNECTED,
+                true,
+                Instant.now().plusSeconds(120),
                 List.of(createParticipant(21))
         );
 
@@ -294,6 +353,8 @@ class LiveRacePreparationServiceTest {
                 LiveRacePreparationDto.Status.VALIDATION_REQUIRED,
                 result.status()
         );
+
+        assertTrue(draftService.hasDraft());
 
         verify(configurationService, never())
                 .configure(any());

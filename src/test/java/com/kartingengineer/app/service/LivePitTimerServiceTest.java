@@ -336,7 +336,7 @@ class LivePitTimerServiceTest {
 
                                 null,
 
-                                Instant.now().minusSeconds(6),
+                                Instant.now().minusSeconds(61),
 
                                 125000L
                         )
@@ -372,4 +372,173 @@ class LivePitTimerServiceTest {
                 timer.status()
         );
     }
+
+
+    @Test
+    void shouldPreserveIndependentTimerMeasurement() {
+
+        Instant detectedAt = Instant.now();
+
+        LivePitStop active = createStop(
+                detectedAt.minusSeconds(119),
+                null,
+                null
+        );
+
+        LivePitStop completed = active.complete(
+                detectedAt.minusSeconds(1),
+                125000L,
+                detectedAt
+        );
+
+        when(pitService.getLastCompletedPitStop("29"))
+                .thenReturn(completed);
+
+        LivePitTimerDto timer = service.getPitTimer();
+
+        assertTrue(timer.completed());
+
+        assertEquals(
+                125000L,
+                timer.elapsedMillis()
+        );
+
+        assertEquals(
+                119000L,
+                timer.internalElapsedMillis()
+        );
+
+        assertFalse(timer.internalEstimated());
+
+        assertEquals(
+                119000L,
+                service.getPitTimer().internalElapsedMillis()
+        );
+    }
+
+    @Test
+    void shouldPreserveEstimatedInternalTimer() {
+
+        LivePitStop active =
+                createStop(null, null, null);
+
+        Instant detectedAt =
+                active.entryTimestamp().plusSeconds(9);
+
+        LivePitStop completed = active.complete(
+                active.entryTimestamp().plusSeconds(8),
+                125000L,
+                detectedAt
+        );
+
+        when(pitService.getLastCompletedPitStop("29"))
+                .thenReturn(completed);
+
+        LivePitTimerDto timer = service.getPitTimer();
+
+        assertEquals(
+                9000L,
+                timer.internalElapsedMillis()
+        );
+
+        assertTrue(timer.internalEstimated());
+
+        assertEquals(
+                125000L,
+                timer.elapsedMillis()
+        );
+    }
+
+    @Test
+    void shouldValidateUsingOfficialTimeOnly() {
+
+        Instant detectedAt = Instant.now();
+
+        LivePitStop completed = createStop(
+                detectedAt.minusSeconds(125),
+                null,
+                null
+        ).complete(
+                detectedAt.minusSeconds(1),
+                110000L,
+                detectedAt
+        );
+
+        when(pitService.getLastCompletedPitStop("29"))
+                .thenReturn(completed);
+
+        LivePitTimerDto timer = service.getPitTimer();
+
+        assertEquals(
+                125000L,
+                timer.internalElapsedMillis()
+        );
+
+        assertEquals(
+                110000L,
+                timer.elapsedMillis()
+        );
+
+        assertEquals(
+                LivePitTimerDto.Status.COMPLETED_INVALID,
+                timer.status()
+        );
+    }
+
+    @Test
+    void shouldDisplayDelayedCompletionFromDetectionTime() {
+
+        Instant detectedAt = Instant.now();
+
+        LivePitStop completed = createStop(
+                detectedAt.minusSeconds(125),
+                null,
+                null
+        ).complete(
+                detectedAt.minusSeconds(6),
+                123000L,
+                detectedAt
+        );
+
+        when(pitService.getLastCompletedPitStop("29"))
+                .thenReturn(completed);
+
+        LivePitTimerDto timer = service.getPitTimer();
+
+        assertTrue(timer.visible());
+
+        assertTrue(timer.completed());
+
+        assertEquals(
+                125000L,
+                timer.internalElapsedMillis()
+        );
+    }
+
+    @Test
+    void shouldNotInventInternalTimeForRecoveredPit() {
+
+        LivePitStop completed = createStop(
+                null,
+                null,
+                null
+        ).recover(Instant.now());
+
+        when(pitService.getLastCompletedPitStop("29"))
+                .thenReturn(completed);
+
+        LivePitTimerDto timer = service.getPitTimer();
+
+        assertTrue(timer.completed());
+
+        assertNull(timer.elapsedMillis());
+
+        assertNull(timer.internalElapsedMillis());
+
+        assertEquals(
+                LivePitTimerDto.Status.DATA_UNAVAILABLE,
+                timer.status()
+        );
+    }
+
 }

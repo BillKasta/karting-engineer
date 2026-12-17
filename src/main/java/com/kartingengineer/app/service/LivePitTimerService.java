@@ -16,7 +16,7 @@ import java.util.Objects;
 @Service
 public class LivePitTimerService {
 
-    private static final long COMPLETED_DISPLAY_SECONDS = 5L;
+    private static final long COMPLETED_DISPLAY_SECONDS = 60L;
 
     private final LiveMyTeamService myTeamService;
 
@@ -116,7 +116,9 @@ public class LivePitTimerService {
 
         Duration completedAge =
                 Duration.between(
-                        completedStop.completionTimestamp(),
+                        completedStop.completionDetectedAt() != null
+                                ? completedStop.completionDetectedAt()
+                                : completedStop.completionTimestamp(),
                         Instant.now()
                 );
 
@@ -164,19 +166,9 @@ public class LivePitTimerService {
 
         Instant now = Instant.now();
 
-        Instant lapStart = stop.lastLapTimestamp();
+        boolean estimated = stop.isInternalTimerEstimated();
 
-        boolean estimated = lapStart == null
-
-                || lapStart.isAfter(
-                stop.entryTimestamp()
-        );
-
-        Instant timerStart = estimated
-
-                ? stop.entryTimestamp()
-
-                : lapStart;
+        Instant timerStart = stop.internalTimerStart();
 
         long elapsedMillis = Math.max(
                 0L,
@@ -295,7 +287,11 @@ public class LivePitTimerService {
 
                         ? LivePitTimerDto.Status.COMPLETED_VALID
 
-                        : LivePitTimerDto.Status.COMPLETED_INVALID
+                        : LivePitTimerDto.Status.COMPLETED_INVALID,
+
+                stop.internalElapsedMillis(),
+
+                stop.isInternalTimerEstimated()
         );
     }
 

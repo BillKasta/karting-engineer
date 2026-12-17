@@ -148,7 +148,7 @@ public class LiveRacePreparationService {
                     LiveRacePreparationDto.Status.VALIDATION_REQUIRED,
                     draft,
                     active,
-                    "Configuration saved. Waiting for fresh timing data."
+                    "Configuration saved. Waiting for reliable timing data."
             );
         }
 
@@ -203,10 +203,14 @@ public class LiveRacePreparationService {
     private boolean hasFreshData(
             LiveParticipantSnapshot snapshot) {
 
-        return LiveDataFreshnessPolicy.isFresh(
-                snapshot.providerType(),
-                snapshot.receivedAt()
-        );
+        return snapshot.connectionStatus() == ConnectionStatus.CONNECTED
+                && snapshot.dataAvailable()
+                && snapshot.providerType() != null
+                && snapshot.receivedAt() != null
+                && !snapshot.receivedAt().isAfter(
+                        java.time.Instant.now()
+                )
+                && !snapshot.participants().isEmpty();
     }
 
     private void requireLiveMode() {

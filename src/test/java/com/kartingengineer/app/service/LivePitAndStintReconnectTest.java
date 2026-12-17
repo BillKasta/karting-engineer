@@ -545,14 +545,39 @@ class LivePitAndStintReconnectTest {
     }
 
     @Test
-    void shouldNotGuessPitCompletionWhenLapsAreMissing() {
+    void shouldRecoverPitWithoutGuessingPitTimeWhenLapsAreMissing() {
 
-        performPitStop();
+        LivePitStop original = performPitStop();
 
         loseConnection();
 
+        assertNotNull(
+                pitService.getActivePitStop(
+                        PARTICIPANT_ID
+                )
+        );
+
+        // Ensure that the restored snapshot is newer
+        // than the original pit entry timestamp.
+
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(2),
+                () -> {
+
+                    while (!Instant.now().isAfter(
+                            original.entryTimestamp()
+                    )) {
+
+                        Thread.sleep(1);
+                    }
+                }
+        );
+
         // Expected lap is 16, but the first
         // available snapshot reports lap 18.
+        //
+        // The pit stop must be recovered without
+        // inventing the actual pit lap time.
 
         setState(
                 GENERATION,
@@ -564,15 +589,91 @@ class LivePitAndStintReconnectTest {
 
         pitService.updatePitStops();
 
-        assertNotNull(
+        // The pit stop must no longer be active.
+
+        assertNull(
                 pitService.getActivePitStop(
                         PARTICIPANT_ID
                 )
         );
 
+        LivePitStop recovered =
+                pitService.getLastCompletedPitStop(
+                        PARTICIPANT_ID
+                );
+
+        assertNotNull(recovered);
+
+        assertTrue(recovered.isCompleted());
+
+        assertTrue(recovered.isRecovered());
+
+        // The actual pit lap time is unknown.
+        // Do not use the reported lap 18 time.
+
+        assertNull(
+                recovered.pitLapTimeMillis()
+        );
+
+        // Preserve the original pit stop identity.
+
         assertEquals(
-                0,
+                original.pitStopId(),
+                recovered.pitStopId()
+        );
+
+        assertEquals(
+                original.entryTimestamp(),
+                recovered.entryTimestamp()
+        );
+
+        assertEquals(
+                original.incomingKartNumber(),
+                recovered.incomingKartNumber()
+        );
+
+        assertEquals(
+                original.outgoingKartNumber(),
+                recovered.outgoingKartNumber()
+        );
+
+        assertNotNull(
+                recovered.completionTimestamp()
+        );
+
+        assertEquals(
+                1,
                 pitService.getPitState().completedPitStops()
+        );
+
+        assertTrue(
+                pitService.getPitState()
+                        .activePitStops()
+                        .isEmpty()
+        );
+
+        // Repeated snapshots must not duplicate
+        // the recovered pit stop.
+
+        pitService.updatePitStops();
+
+        pitService.updatePitStops();
+
+        assertEquals(
+                1,
+                pitService.getPitStopHistory().size()
+        );
+
+        assertEquals(
+                1,
+                pitService.getPitState().completedPitStops()
+        );
+
+        // The pit lane order must remain unchanged.
+
+        assertEquals(
+                List.of(21, 10),
+                getPitKartNumbers()
         );
     }
 

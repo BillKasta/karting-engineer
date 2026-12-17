@@ -107,6 +107,10 @@ class LivePitRecoveryPolicyTest {
         );
     }
 
+    // ==================================================
+    // PIT RECOVERY
+    // ==================================================
+
     @Test
     void shouldRecoverPitAfterMissingSeveralLaps() {
 
@@ -134,7 +138,7 @@ class LivePitRecoveryPolicyTest {
     }
 
     @Test
-    void shouldNotRecoverImmediateNextLap() {
+    void shouldNotRecoverImmediateNextLapWithValidTime() {
 
         assertFalse(
                 LivePitRecoveryPolicy.canRecover(
@@ -160,9 +164,9 @@ class LivePitRecoveryPolicyTest {
     }
 
     @Test
-    void shouldRejectIncorrectKart() {
+    void shouldRecoverRegardlessOfProviderKart() {
 
-        assertFalse(
+        assertTrue(
                 LivePitRecoveryPolicy.canRecover(
                         activeStop,
                         recoveredSnapshot(
@@ -173,9 +177,9 @@ class LivePitRecoveryPolicyTest {
     }
 
     @Test
-    void shouldRejectParticipantStillInPit() {
+    void shouldRecoverRegardlessOfProviderPitFlag() {
 
-        assertFalse(
+        assertTrue(
                 LivePitRecoveryPolicy.canRecover(
                         activeStop,
                         recoveredSnapshot(
@@ -199,9 +203,9 @@ class LivePitRecoveryPolicyTest {
     }
 
     @Test
-    void shouldRejectMissingLapTime() {
+    void shouldRecoverWithoutLapTime() {
 
-        assertFalse(
+        assertTrue(
                 LivePitRecoveryPolicy.canRecover(
                         activeStop,
                         recoveredSnapshot(
@@ -214,9 +218,6 @@ class LivePitRecoveryPolicyTest {
     @Test
     void shouldRejectInvalidLapTime() {
 
-        // LiveTimingEntry rejects invalid lap times
-        // before the recovery policy receives them.
-
         assertThrows(
                 IllegalArgumentException.class,
                 () -> recoveredSnapshot(
@@ -224,6 +225,10 @@ class LivePitRecoveryPolicyTest {
                 )
         );
     }
+
+    // ==================================================
+    // SESSION VALIDATION
+    // ==================================================
 
     @Test
     void shouldRejectDifferentSession() {
@@ -252,7 +257,7 @@ class LivePitRecoveryPolicyTest {
     }
 
     @Test
-    void shouldRejectUnknownSession() {
+    void shouldRejectUnknownSessionWhenStopHasSessionId() {
 
         LiveRaceSnapshot data = snapshot(
                 null,
@@ -303,8 +308,12 @@ class LivePitRecoveryPolicyTest {
         );
     }
 
+    // ==================================================
+    // PARTICIPANT VALIDATION
+    // ==================================================
+
     @Test
-    void shouldRejectDuplicateKartAssignments() {
+    void shouldRecoverDespiteDuplicateProviderKartNumbers() {
 
         LiveRaceSnapshot data = snapshot(
                 SESSION_ID,
@@ -328,7 +337,7 @@ class LivePitRecoveryPolicyTest {
                 )
         );
 
-        assertFalse(
+        assertTrue(
                 LivePitRecoveryPolicy.canRecover(
                         activeStop,
                         data
@@ -391,9 +400,6 @@ class LivePitRecoveryPolicyTest {
     @Test
     void shouldRejectDuplicateParticipant() {
 
-        // LiveRaceSnapshot rejects duplicate participant
-        // IDs before the recovery policy receives them.
-
         assertThrows(
                 IllegalArgumentException.class,
                 () -> snapshot(
@@ -416,6 +422,168 @@ class LivePitRecoveryPolicyTest {
                                         false
                                 )
                         )
+                )
+        );
+    }
+
+    // ==================================================
+    // NEW MANUAL PIT RULES
+    // ==================================================
+
+    @Test
+    void shouldRecoverWhenProviderKartRemainsUnchanged() {
+
+        assertTrue(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        recoveredSnapshot(
+                                10, 18, 53000L, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldRecoverWhenProviderKartIsMissing() {
+
+        assertTrue(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        recoveredSnapshot(
+                                null, 18, 53000L, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldRecoverNextLapWithoutLapTime() {
+
+        assertTrue(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        recoveredSnapshot(
+                                10, 16, null, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldNotRecoverNextLapWithKnownTimeAndUnchangedKart() {
+
+        assertFalse(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        recoveredSnapshot(
+                                10, 16, 125000L, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectDecreasedLapCount() {
+
+        assertFalse(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        recoveredSnapshot(
+                                10, 14, 53000L, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldNotRecoverAlreadyCompletedPit() {
+
+        LivePitStop completed = activeStop.complete(
+                ENTRY_TIME.plusSeconds(125),
+                125000L
+        );
+
+        assertFalse(
+                LivePitRecoveryPolicy.canRecover(
+                        completed,
+                        recoveredSnapshot(
+                                10, 18, 53000L, false
+                        )
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectWaitingSession() {
+
+        LiveRaceSnapshot data = snapshot(
+                SESSION_ID,
+                ENTRY_TIME.plusSeconds(240),
+                LiveSessionStatus.WAITING,
+                List.of(
+                        participant(
+                                "team-1",
+                                10,
+                                18,
+                                53000L,
+                                false
+                        )
+                )
+        );
+
+        assertFalse(
+                LivePitRecoveryPolicy.canRecover(
+                        activeStop,
+                        data
+                )
+        );
+    }
+
+    @Test
+    void shouldRecoverRaceFacerWithoutSessionId() {
+
+        LivePitStop raceFacerStop = new LivePitStop(
+                1L,
+                2L,
+                null,
+                "team-1",
+                "Team Fire",
+                1,
+                10,
+                20,
+                15,
+                ENTRY_TIME,
+                null,
+                null,
+                null
+        );
+
+        LiveRaceSnapshot data = new LiveRaceSnapshot(
+                TimingProviderType.RACEFACER,
+                null,
+                "Endurance Race",
+                LiveSessionType.ENDURANCE,
+                LiveSessionStatus.RUNNING,
+                null,
+                null,
+                2400000L,
+                null,
+                ENTRY_TIME.plusSeconds(240),
+                List.of(
+                        participant(
+                                "team-1",
+                                10,
+                                18,
+                                53000L,
+                                false
+                        )
+                )
+        );
+
+        assertTrue(
+                LivePitRecoveryPolicy.canRecover(
+                        raceFacerStop,
+                        data
                 )
         );
     }
